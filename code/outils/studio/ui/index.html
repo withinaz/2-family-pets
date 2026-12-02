@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2pets · studio</title>
+<!-- Chemins relatifs : la meme page sert le studio autonome (http://127.0.0.1:8099/)
+     et le panneau du harnais (http://127.0.0.1:3080/2pets/). -->
+<link rel="stylesheet" href="ui/app.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <span class="logo">2pets</span>
+    <span class="sub">studio</span>
+  </div>
+  <div class="top-right">
+    <span class="muted" id="rootPath"></span>
+    <button class="ghost" id="btnFolder" title="Ouvrir le dossier du projet">dossier</button>
+  </div>
+</header>
+
+<main class="grid">
+
+  <aside class="pane pane-left">
+    <h2>Montres</h2>
+    <div class="variants" id="variantList"></div>
+    <p class="hint">
+      Une fiche par montre dans <code>plugin/variants/</code>. Le GIF et l'icône
+      sont compilés dans le firmware : deux montres différentes demandent deux
+      compilations.
+    </p>
+    <p class="hint">
+      Nouvelle paire ? Nommer montre&nbsp;1 (par exemple <i>jasi</i>), compiler,
+      flasher, puis montre&nbsp;2 (<i>jasi2</i>) : chacune annonce son nom,
+      l'autre l'affiche.
+    </p>
+  </aside>
+
+  <section class="pane pane-center">
+    <div class="screens" id="screens">
+
+      <div class="slot">
+        <div class="stage" id="stageLauncher">
+          <div class="device" id="launcher">
+            <div class="launcher">
+              <img class="app" id="launcherIcon" alt="icône du lanceur">
+            </div>
+          </div>
+        </div>
+        <div class="cap">Lanceur</div>
+      </div>
+
+      <div class="slot">
+        <div class="stage" id="stagePet">
+          <div class="device" id="petDevice">
+            <div class="petpage">
+              <img class="pet" id="petGif" alt="compagnon">
+              <div class="lbl name" id="mockName">Mochi</div>
+              <div class="lbl status">Célibataire</div>
+              <div class="lbl memory" id="mockMemory"></div>
+            </div>
+          </div>
+        </div>
+        <div class="cap">Page du compagnon</div>
+      </div>
+
+    </div>
+    <div class="legend">
+      <span><b>410 × 502</b> pixels, à l'échelle 1:1</span>
+      <span>compagnon <b>190 × 190</b>, 60 ms par image</span>
+      <span>icône <b>150 × 150</b></span>
+      <span>fond du lanceur : maquette</span>
+    </div>
+  </section>
+
+  <aside class="pane pane-right">
+    <h2>Réglages</h2>
+
+    <div class="field">
+      <label for="name">Nom du compagnon</label>
+      <input type="text" id="name" maxlength="11" autocomplete="off"
+             placeholder="automatique (depuis la montre)">
+      <p class="hint" style="margin-top:6px">
+        11 caractères au plus : c'est la place que l'advertising BLE laisse au
+        nom, et la mémoire de la montre. Un nom imposé ici part dans le
+        firmware. Une montre qui a déjà vécu garde le sien : pour repartir sur
+        ce nom, il faut effacer sa mémoire.
+      </p>
+    </div>
+
+    <div class="field">
+      <label>GIF du compagnon</label>
+      <div class="drop" id="gifDrop">
+        <div class="pic" id="gifPic"></div>
+        <div class="txt">
+          <div class="file" id="gifFile">aucun</div>
+          <div class="sub2" id="gifSub">déposer un GIF, ou cliquer</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Icône du lanceur</label>
+      <div class="drop" id="iconDrop">
+        <div class="pic" id="iconPic"></div>
+        <div class="txt">
+          <div class="file" id="iconFile">dessin par défaut</div>
+          <div class="sub2" id="iconSub">déposer une image, ou cliquer</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Animation de divorce</label>
+      <div class="drop" id="divorceDrop">
+        <div class="pic" id="divorcePic"></div>
+        <div class="txt">
+          <div class="file" id="divorceFile">animation par défaut</div>
+          <div class="sub2" id="divorceSub">déposer un GIF, ou cliquer</div>
+        </div>
+      </div>
+      <p class="hint" style="margin-top:6px">
+        Jouée quand on touche « Divorcer » : les deux montres effacent la
+        mémoire du couple, chacune avec sa propre animation.
+      </p>
+    </div>
+
+    <div class="field">
+      <label>Animation de mariage</label>
+      <div class="drop" id="marryDrop">
+        <div class="pic" id="marryPic"></div>
+        <div class="txt">
+          <div class="file" id="marryFile">animation par défaut</div>
+          <div class="sub2" id="marrySub">déposer un GIF, ou cliquer</div>
+        </div>
+      </div>
+      <p class="hint" style="margin-top:6px">
+        Jouée quand on touche « Marier », puis quand le mariage est conclu.
+        L'autre montre reçoit la demande avec <b>sa</b> propre animation et doit
+        toucher « J'accepte » : rien n'est automatique.
+      </p>
+    </div>
+
+    <div class="field">
+      <label>Animation de combat</label>
+      <div class="drop" id="fightDrop">
+        <div class="pic" id="fightPic"></div>
+        <div class="txt">
+          <div class="file" id="fightFile">animation par défaut</div>
+          <div class="sub2" id="fightSub">déposer un GIF, ou cliquer</div>
+        </div>
+      </div>
+      <p class="hint" style="margin-top:6px">
+        Jouée quand on touche « Battre », puis pour le résultat. L'autre montre
+        reçoit le défi et doit l'accepter avant que le combat ne commence.
+      </p>
+    </div>
+
+    <div class="field">
+      <label for="port">Port série</label>
+      <div class="row">
+        <select id="port"></select>
+        <button class="ghost" id="btnPorts" title="Relire les ports" style="flex:0 0 74px">relire</button>
+        <button class="ghost" id="btnJournal" title="Voir ce que raconte la montre (25 s)" style="flex:0 0 86px">journal</button>
+      </div>
+      <p class="hint" style="margin-top:6px">
+        <b>journal</b> lit le port 25 s et l'affiche en bas : c'est la que se
+        voient les messages échangés (« recu MARRY_REQ », « envoi MARRY_ACK »…).
+      </p>
+    </div>
+
+    <div class="actions">
+      <button class="btn primary" id="btnApply">Écrire dans le firmware</button>
+      <div class="row">
+        <button class="btn" id="btnBuild">Compiler</button>
+        <button class="btn go" id="btnFlash">Flasher</button>
+      </div>
+      <div class="row">
+        <button class="btn" id="btnDist">Dossier</button>
+        <button class="btn danger" id="btnReset">Effacer la mémoire</button>
+      </div>
+    </div>
+
+    <div class="statusline" id="status"></div>
+  </aside>
+
+</main>
+
+<footer class="log">
+  <div class="log-head">
+    <span class="dot" id="logDot"></span>
+    <span class="title" id="logTitle">journal</span>
+    <span id="logElapsed"></span>
+    <span class="spacer"></span>
+    <button class="ghost" id="btnClearLog">vider</button>
+  </div>
+  <pre id="log"></pre>
+</footer>
+
+<input type="file" id="fileGif" accept="image/gif,image/png,image/webp,image/jpeg" hidden>
+<input type="file" id="fileIcon" accept="image/png,image/gif,image/webp,image/jpeg" hidden>
+<input type="file" id="fileDivorce" accept="image/gif,image/png,image/webp,image/jpeg" hidden>
+<input type="file" id="fileMarry" accept="image/gif,image/png,image/webp,image/jpeg" hidden>
+<input type="file" id="fileFight" accept="image/gif,image/png,image/webp,image/jpeg" hidden>
+
+<script src="ui/app.js"></script>
+</body>
+</html>

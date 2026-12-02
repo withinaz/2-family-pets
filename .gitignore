@@ -1,0 +1,27 @@
+# Rendu des maquettes
+build/
+Montserrat.ttf
+
+# Compilation
+dist/
+managed_components/
+*.bin
+*.elf
+*.map
+sdkconfig
+sdkconfig.old
+
+# Python
+__pycache__/
+*.pyc
+.cache/
+uploads/
+
+# Journaux et captures brutes
+*.log
+snaps/
+
+# Divers
+.DS_Store
+Thumbs.db
+test_core.exe

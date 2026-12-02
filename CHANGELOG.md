@@ -1,0 +1,138 @@
+# Journal des versions
+
+Le dépôt suit la version du firmware. Chaque entrée décrit **ce qui change pour
+le lecteur** ; le détail technique est dans [`docs/05-bugs.md`](docs/05-bugs.md).
+
+---
+
+## v0.16 — 2026-12-02 · Dix silhouettes
+
+**Le jalon.** Chaque bébé a désormais **sa forme** en plus de sa teinte : rond,
+œuf, carré arrondi, triangle, étoile, cœur, hexagone, goutte, fleur, losange.
+Dix formes et dix teintes, tirées du génome, jamais deux fois les mêmes dans une
+portée : à dix bébés, la collection montre les dix silhouettes et les dix
+couleurs, chacune une fois.
+
+- Les silhouettes sont **dessinées** : quelques centaines d'octets de code,
+  contre 72 Ko de flash par image animée.
+- Le visage est posé dans une **boîte propre à chaque forme** (sinon les yeux du
+  triangle ou de la goutte débordent).
+- La carte « Naissance ! » montre **le bébé en grand** (150 px), sa forme et sa
+  couleur, au lieu de l'animation du compagnon teintée.
+- Sauvegarde **v4** : un octet `shape` par bébé ; une mémoire v3 se relit, les
+  teintes sont conservées et les silhouettes attribuées à la lecture.
+- Trois défauts corrigés en regardant les captures à l'échelle 1:1 : coutures en
+  rayons, goutte à un seul flanc, joues invisibles sur les bébés roses.
+- **1 483 vérifications, 0 échec**, dont la relecture d'une sauvegarde v3.
+
+**Publication du dépôt** : première version publique de la présentation
+technique (README, sept documents, maquettes, code).
+
+## v0.15 — 2026-12-02 · Le compte à rebours des deux côtés
+
+- La montre qui **reçoit** la demande de bébé prévenait son écran **après** avoir
+  répondu (l'envoi peut reprendre trois fois) : une grossesse en mémoire, rien à
+  l'écran. Ordre corrigé : **état → écran → réponse**.
+- La page « Bebes » **se répare toute seule** si la carte de grossesse manque.
+- Le compte à rebours est **journalisé une fois par minute**, pour prouver quelle
+  montre ne l'a pas.
+- Demande de bébé **idempotente** : nonce de réponse déterministe, renvoi à 9 s,
+  confirmation au lieu d'un refus « déjà enceinte ».
+- **Bouton retour** des pages « Bebes » et « Réseau » déplacé : cible de 62 × 62,
+  rond à 22 px du bord.
+- Refus de grossesse journalisés avec leur raison.
+
+## v0.14 — 2026-12-02 · La portée
+
+- Les bébés deviennent une **collection de dix**, chacun avec sa couleur et son
+  visage dessinés (zéro octet de flash par bébé).
+- « Faire un bebe » ouvre une **grossesse d'une heure** : l'œuf porte la couleur
+  du bébé à venir, un compte à rebours et une barre l'accompagnent.
+- Naissance automatique, **même montre éteinte** (échéance absolue), avec la
+  carte « Naissance ! ».
+- Sauvegarde **v3** : le bébé unique devient une liste, migration v1/v2.
+- **Le divorce efface les bébés et la grossesse.**
+- Tests du cœur exécutés **sur la montre** (1 437 vérifications).
+
+## v0.13 — 2026-11-28 · Plus de redémarrage pendant une demande
+
+- Liste des partenaires reconstruite **seulement** quand un pair change, et
+  **jamais pendant qu'un doigt est posé**.
+- Recherche BLE arrêtée à l'échéance, quelle que soit la page.
+- Un envoi **coupe le lien entrant** et repart en client, avec trois essais.
+- Tâche de travail à 10 Ko ; pile NimBLE à 8 Ko ; décodage hors du callback.
+- Le démarrage note la **cause du démarrage précédent** (`panic`, `watchdog`,
+  `tension trop basse`, `USB`…).
+
+## v0.12 — 2026-11-28 · Mariage et combat deviennent des scènes
+
+- Chaque montre a **son animation** de mariage et de combat, compilée dans le
+  firmware, et une seule surcouche sert aux trois actions.
+- Le combat n'est plus automatique : l'autre montre doit **accepter**.
+- Verdict `GAGNE` / `PERDU` / `EGALITE` et PV restants, identiques des deux côtés.
+- « Fermer » toujours présent, y compris quand l'autre ne répond pas.
+- Partition de l'application portée à **14 Mo** pour les trois scènes.
+
+## v0.11 — 2026-11-28 · Divorcer devient une scène
+
+- Animation de divorce propre à chaque montre.
+- Effacement de la mémoire du couple des deux côtés, retour à « célibataire ».
+- Le divorce n'exige plus d'être marié.
+
+## v0.10 — 2026-11-27 · Le partenaire survit à l'extinction
+
+- Le partenaire choisi est écrit en NVS au moment du choix (schéma v2, migration
+  automatique) et repris au démarrage.
+- La recherche BLE part toute seule à l'ouverture.
+- L'état est aussi écrit à la fermeture de l'application.
+
+## v0.9 — 2026-11-27 · Le nom suit la variable
+
+- « Marie avec … » et « Divorce de … » affichent le nom **actuellement annoncé**
+  par l'autre montre, au lieu d'un nom figé au mariage.
+- Procédure « nouvelle paire » (jasi / jasi2) documentée.
+
+## v0.8 — 2026-11-27 · Le compagnon s'annonce
+
+- L'advertising porte le **nom du compagnon** (11 octets, UTF-8 respecté) au lieu
+  de `TP-XXXX` : la découverte affiche « Maki » / « Sushi ».
+- Le nom technique reste le repli.
+
+## v0.7 — 2026-11-27 · Garde-fou de fraîcheur
+
+- `dist/<montre>/build.json` porte les empreintes du GIF, de l'icône, du nom et
+  du binaire.
+- Le flash refuse un binaire dépassé ; le panneau grise « Flasher » et dit
+  pourquoi.
+- Empreintes calculées en .NET (le `Get-FileHash` du plugin n'existait pas).
+
+## v0.6 — 2026-11-15 · Le studio
+
+- Panneau web `studio/` : deux écrans 410 × 502 à l'échelle 1:1, avec le vrai GIF
+  et la vraie icône.
+- Nom du compagnon, dépôt de fichiers, compilation et flash depuis le panneau.
+
+## v0.5 — 2026-11-15 · Variantes et atelier
+
+- Icône réseau retirée de l'accueil ; bouton « Fermer » de la recherche réparé.
+- Variantes `montre1` / `montre2` et atelier `plugin/tamagoshi.ps1`.
+
+## v0.4 — 2026-11-15 · Les icônes deviennent des tuiles
+
+- Tuiles de 78 × 66 (pictogramme + légende), le dessin décoratif ne capte plus
+  l'appui.
+- Événement lu sur la cible courante ; journal d'appui.
+
+## v0.3 — 2026-11-15 · Un seul écran
+
+- Lanceur réduit à une page, barre d'état orange supprimée, mise en page sur
+  502 px.
+
+## v0.2 — 2026-11-15 · La dalle
+
+- Transferts en 8 Ko, tampons LVGL à 50 lignes, animation en images RGB565.
+- Glyphes bébé et divorce retravaillés.
+
+## v0.1 — 2026-11-15 · Première version
+
+- Trois pages, six actions, Bluetooth NimBLE, sauvegarde versionnée, tests hôte.

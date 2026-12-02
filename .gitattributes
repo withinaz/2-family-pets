@@ -1,0 +1,10 @@
+# Normalisation des fins de ligne
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+
+# Binaires
+*.png binary
+*.gif binary
+*.jpg binary
+*.bin binary
