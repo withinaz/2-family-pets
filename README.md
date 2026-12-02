@@ -53,6 +53,7 @@ y compris quand on éteint la montre.
 - [État et feuille de route](#état-et-feuille-de-route)
 - [Le code](#le-code)
 - [Versionner ce dépôt](#versionner-ce-dépôt)
+- [Tous les documents](docs/)
 - [Crédits](#crédits)
 
 ---
@@ -64,7 +65,7 @@ Un jeu à deux, sur deux objets. Pas une application de plus sur un téléphone 
 se souvient de ce qui s'est passé entre les deux personnes.
 
 <div align="center">
-<img src="docs/img/ecran-accueil.png" alt="Page d'accueil : le compagnon, son nom, son statut, cinq icônes d'action" width="330">
+<img src="docs/img/ecran-accueil.png" alt="Page d'accueil : le compagnon, son nom, son statut, cinq icônes d'action" width="360">
 </div>
 
 Trois partis pris structurent tout le reste :
@@ -145,8 +146,8 @@ Les tuiles sont réparties en deux bandeaux : **en haut** chercher et marier,
 ouvre aussi la collection.
 
 <div align="center">
-<img src="docs/img/ecran-bebes.png" alt="Page Bébés : bouton Faire un bébé, collection de quatre bébés" width="300">
-<img src="docs/img/ecran-mariage.png" alt="Demande en mariage : la scène et les deux boutons" width="300">
+<img src="docs/img/ecran-bebes.png" alt="Page Bébés : bouton Faire un bébé, collection de quatre bébés" width="360">
+<img src="docs/img/ecran-mariage.png" alt="Demande en mariage : la scène et les deux boutons" width="360">
 </div>
 
 ---
@@ -173,8 +174,8 @@ Ce n'est pas un tirage indépendant : c'est une garantie de variété.
 | **Le divorce efface tout** | bébés et grossesse compris : c'est la règle du jeu, pas un accident |
 
 <div align="center">
-<img src="docs/img/ecran-bebes-grossesse.png" alt="Compte à rebours de grossesse et collection" width="300">
-<img src="docs/img/ecran-naissance.png" alt="Carte de naissance : le bébé en grand" width="300">
+<img src="docs/img/ecran-bebes-grossesse.png" alt="Compte à rebours de grossesse et collection" width="360">
+<img src="docs/img/ecran-naissance.png" alt="Carte de naissance : le bébé en grand" width="360">
 </div>
 
 Chaque bébé est **dessiné**, pas une image : dix silhouettes coûtent quelques
