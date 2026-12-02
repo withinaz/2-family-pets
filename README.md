@@ -393,8 +393,8 @@ cause, correctif, preuve) est dans **[docs/05-bugs.md](docs/05-bugs.md)**.
 
 > **La leçon commune** : presque tous ces bugs venaient d'une **hypothèse sur
 > l'ordre des choses** — l'ordre des tâches, l'ordre des écritures, l'ordre des
-> couches tactiles. Les corriger a chaque fois consisté à rendre l'ordre
-> explicite, et à le journaliser pour pouvoir le prouver.
+> couches tactiles. Les corriger a consisté, à chaque fois, à rendre l'ordre
+> explicite et à le journaliser pour pouvoir le prouver.
 
 ---
 
