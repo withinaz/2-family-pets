@@ -286,14 +286,16 @@ faut effacer la mémoire.
 
 ### Les mesures
 
-| État | Taille du blob |
+| Élément | Taille |
 |---|---|
-| neuf | 512 octets |
-| cinq bébés | 542 octets |
+| un bébé | 42 octets + son nom (~48 octets) |
+| dix bébés | ~480 octets ajoutés au blob |
 | tampon alloué (`TAMA_CODEC_MAX`) | 2 048 octets |
 
-Un bébé coûte environ 30 octets plus son nom. Dix bébés tiennent largement dans
-le tampon, avec de la marge pour les champs futurs.
+Le calcul se lit dans `w_baby()` : quatre identifiants 32 bits, huit gènes, la
+génération, la date de naissance, le nom, la présence, la teinte et la
+silhouette. Dix bébés tiennent largement dans le tampon, avec de la marge pour
+les champs futurs.
 
 ### Ce qui survit, et ce qui ne survit pas
 

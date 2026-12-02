@@ -169,7 +169,7 @@ Ce n'est pas un tirage indépendant : c'est une garantie de variété.
 | **Une heure de grossesse** | entre « Faire un bebe » et la naissance ; l'œuf porte la couleur du bébé à venir |
 | **Le bébé est tiré à la demande** | les deux montres calculent le même génome, le même nom, la même échéance |
 | **Échéance absolue** | une montre éteinte accouche au rallumage, une heure plus tard, toute seule |
-| **Survit à l'extinction** | sauvegarde versionnée en mémoire flash (v4) ; dix bébés tiennent en moins de 250 octets |
+| **Survit à l'extinction** | sauvegarde versionnée en mémoire flash (v4) ; dix bébés tiennent dans moins d'un kilooctet |
 | **Le divorce efface tout** | bébés et grossesse compris : c'est la règle du jeu, pas un accident |
 
 <div align="center">
@@ -321,9 +321,10 @@ silhouettes sont attribuées à la lecture.
 | v3 | collection de dix bébés + grossesse | le bébé unique entre dans la collection |
 | v4 | une silhouette par bébé | silhouette attribuée à la lecture, teinte conservée |
 
-Mesures : **512 octets** pour un état neuf, **542 octets** avec cinq bébés. Le
-tampon de sérialisation fait 2 048 octets, ce qui laisse de la marge pour les
-dix bébés.
+Un bébé coûte **42 octets plus son nom** (~48 octets en pratique) : dix bébés
+ajoutent donc environ **480 octets** au blob. Le tampon de sérialisation fait
+2 048 octets, ce qui laisse de la marge pour la collection complète et les
+champs à venir.
 
 ### Le budget
 
@@ -333,7 +334,7 @@ dix bébés.
 | Binaire compilé | **6 548 304 octets** (~6,25 Mo) |
 | Marge libre | **~55 %** |
 | Une image d'animation | 190 × 190 RGB565, 60 ms/image, **72 Ko** |
-| Collection de dix bébés | **< 250 octets** (dessinés, pas imageés) |
+| Collection de dix bébés | **≈ 480 octets** (dessinés, pas imageés) |
 
 Les silhouettes dessinées ne sont pas qu'une élégance : à 72 Ko l'image, dix
 bébés animés ne tiendraient pas dans la flash. Le dessin est la seule manière
