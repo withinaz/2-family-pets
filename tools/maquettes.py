@@ -48,6 +48,16 @@ PALETTE = [
 SHAPE_NAMES = ["rond", "œuf", "carré", "triangle", "étoile",
                "cœur", "hexagone", "goutte", "fleur", "losange"]
 
+# personnalités : nom, couleur (tama_perso_rgb), phrase de la fiche
+PERSO = {
+    0: ("", "#FFFFFF", ""),
+    1: ("piranha", "#FF3B3B", "Tue un bebe toutes les 10 minutes,\npendant une demi-heure."),
+    2: ("neutre", "#9AA0B5", "Ne fait rien du tout.\nC'est deja beaucoup."),
+    3: ("terroriste", "#FF7A1A", "Explose : -80 % a tous les autres,\net elle y reste."),
+    4: ("solaire", "#FFD24A", "Rend tous ses points de vie\na toute la collection."),
+    5: ("aura", "#7CE7FF", "Protege la collection\ndes attaques pendant 30 minutes."),
+}
+
 # --------------------------------------------------------------------------
 # géométrie des bébés — copie fidèle de baby_shape_pts()
 # --------------------------------------------------------------------------
@@ -152,6 +162,67 @@ def svg_baby(shape: int, d: int, color: str) -> str:
   <circle cx="{fx + fw * 90 // 100 - ch / 2:.1f}" cy="{cy + ch / 2:.1f}" r="{ch / 2:.1f}" fill="{TEXT}" opacity="0.4"/>
   <rect x="{mx}" y="{my}" width="{mw}" height="{mh}" rx="{mh / 2:.1f}" fill="{CARD2}"/>
 </svg>"""
+
+
+def perso_glyph(kind: int, d: int) -> str:
+    """Les cinq signes de draw_perso_glyph(), dans une boîte 14 × 14."""
+    _, col, _ = PERSO.get(kind, PERSO[0])
+    if kind == 1:      # piranha : mâchoire ouverte + œil
+        return (f'<svg width="{d}" height="{d}" viewBox="0 0 14 14">'
+                f'<path d="M11.2 10.6 A5.6 5.6 0 1 1 11.2 3.4" fill="none" '
+                f'stroke="{col}" stroke-width="2.2" stroke-linecap="round"/>'
+                f'<circle cx="8.4" cy="5.4" r="1.15" fill="{col}"/></svg>')
+    if kind == 2:      # neutre : trois points
+        return (f'<svg width="{d}" height="{d}" viewBox="0 0 14 14">'
+                f'<rect x="1" y="6" width="2" height="2" rx="1" fill="{col}"/>'
+                f'<rect x="6" y="6" width="2" height="2" rx="1" fill="{col}"/>'
+                f'<rect x="11" y="6" width="2" height="2" rx="1" fill="{col}"/></svg>')
+    if kind == 3:      # terroriste : cœur et quatre éclats
+        return (f'<svg width="{d}" height="{d}" viewBox="0 0 14 14">'
+                f'<rect x="3.5" y="3.5" width="7" height="7" rx="3.5" fill="{col}"/>'
+                f'<rect x="6" y="0.5" width="2" height="3" rx="1" fill="{col}"/>'
+                f'<rect x="6" y="10.5" width="2" height="3" rx="1" fill="{col}"/>'
+                f'<rect x="0.5" y="6" width="3" height="2" rx="1" fill="{col}"/>'
+                f'<rect x="10.5" y="6" width="3" height="2" rx="1" fill="{col}"/></svg>')
+    if kind == 4:      # solaire : disque et rayons
+        return (f'<svg width="{d}" height="{d}" viewBox="0 0 14 14">'
+                f'<circle cx="7" cy="7" r="4.5" fill="none" stroke="{col}" stroke-width="2"/>'
+                f'<rect x="6" y="0" width="2" height="3" rx="1" fill="{col}"/>'
+                f'<rect x="6" y="11" width="2" height="3" rx="1" fill="{col}"/>'
+                f'<rect x="0" y="6" width="3" height="2" rx="1" fill="{col}"/>'
+                f'<rect x="11" y="6" width="3" height="2" rx="1" fill="{col}"/></svg>')
+    if kind == 5:      # aura : deux anneaux
+        return (f'<svg width="{d}" height="{d}" viewBox="0 0 14 14">'
+                f'<circle cx="7" cy="7" r="6" fill="none" stroke="{col}" stroke-width="2"/>'
+                f'<circle cx="7" cy="7" r="3.5" fill="none" stroke="{col}" stroke-width="1"/></svg>')
+    return ""
+
+
+def burst_svg(d: int, color: str = "#FF7A1A") -> str:
+    """Une image representative de l'explosion du terroriste."""
+    import math as _m
+    c = d / 2
+    outer, inner = [], []
+    for i in range(20):
+        a = 2 * _m.pi * i / 20
+        r = 48 if i % 2 == 0 else 26 + (i % 3) * 3
+        outer.append(f"{c + r*_m.cos(a):.1f},{c + r*_m.sin(a):.1f}")
+    for i in range(12):
+        a = 2 * _m.pi * i / 12
+        r = 30 if i % 2 == 0 else 17
+        inner.append(f"{c + r*_m.cos(a):.1f},{c + r*_m.sin(a):.1f}")
+    debris = ""
+    for k in range(10):
+        a = 2 * _m.pi * k / 10 + 0.25
+        dist = 56 + (k % 3) * 4
+        sz = 3 if k % 2 == 0 else 2
+        debris += (f'<rect x="{c + dist*_m.cos(a):.1f}" y="{c + dist*_m.sin(a):.1f}" '
+                   f'width="{sz}" height="{sz}" rx="0.5" fill="{color}" opacity="0.9"/>')
+    return (f'<svg width="{d}" height="{d}" viewBox="0 0 {d} {d}">'
+            f'<polygon points="{" ".join(outer)}" fill="{color}"/>'
+            f'<polygon points="{" ".join(inner)}" fill="#FFC94A"/>'
+            f'<circle cx="{c}" cy="{c}" r="9" fill="#FFF3C4"/>'
+            f'{debris}</svg>')
 
 
 def egg_svg(w: int, h: int, color: str) -> str:
@@ -267,23 +338,32 @@ def ecran_accueil(name="Maki", status="Marie avec Sushi", mem="4 bebes · dernie
     return page("".join(b))
 
 
-def baby_cell(x, y, baby, tint, owner_text, owner_color):
+def baby_cell(x, y, baby):
+    """Vignette de la collection : nom, caractère, génération, points de vie."""
+    tint = baby["color"]
+    perso_col = PERSO[baby["perso"]][1]
     s = box(x, y, 186, 80, CARD, 14)
     s += box(x, y, 5, 80, tint, 2)
-    s += f'<div style="position:absolute;left:{x + 16}px;top:{y + 18}px">{svg_baby(baby["shape"], 48, tint)}</div>'
-    s += text(x + 74, y + 16, baby["name"], 16, tint, 400, 104)
-    s += text(x + 74, y + 40, baby["gen"], 10, DIM)
-    s += text(x + 74, y + 58, owner_text, 10, owner_color)
+    s += f'<div style="position:absolute;left:{x + 14}px;top:{y + 16}px">{svg_baby(baby["shape"], 48, tint)}</div>'
+    s += text(x + 70, y + 8, baby["name"], 16, tint, 400, 110)
+    op = 0.4 if baby.get("used") else 1.0
+    s += (f'<div style="position:absolute;left:{x + 70}px;top:{y + 30}px;opacity:{op}">'
+          f'{perso_glyph(baby["perso"], 14)}</div>')
+    s += text(x + 88, y + 31, baby["gen"], 10, DIM)
+    hp = baby["hp"]
+    hp_col = GREEN if hp > 20 else (YELLOW if hp > 10 else RED)
+    s += box(x + 70, y + 52, 108, 7, CARD2, 3)
+    s += box(x + 70, y + 52, 108 * hp / 30, 7, hp_col, 3)
     return s
 
 
 def ecran_bebes(pregnant=True, babies=None) -> str:
     if babies is None:
         babies = [
-            {"name": "Nougat", "shape": 1, "gen": "gen. 1", "color": PINK, "owner": "toi"},
-            {"name": "Grain", "shape": 0, "gen": "gen. 1", "color": BLUE, "owner": "toi"},
-            {"name": "Bulle", "shape": 2, "gen": "gen. 1", "color": CYAN, "owner": "toi"},
-            {"name": "Kiki", "shape": 4, "gen": "gen. 1", "color": "#9B7BFF", "owner": "ailleurs"},
+            {"name": "Nougat", "shape": 1, "gen": "gen. 1", "color": PINK, "perso": 1, "hp": 18},
+            {"name": "Grain", "shape": 0, "gen": "gen. 2", "color": BLUE, "perso": 2, "hp": 30, "used": True},
+            {"name": "Bulle", "shape": 2, "gen": "gen. 2", "color": CYAN, "perso": 3, "hp": 9},
+            {"name": "Kiki", "shape": 4, "gen": "gen. 2", "color": "#9B7BFF", "perso": 4, "hp": 27},
         ]
     b = [back_button(), text(88, 20, "Bebes", 22, TEXT, 500),
          text(300, 26, f"{len(babies)} / 10", 14, DIM, 400, 90, "right")]
@@ -303,9 +383,7 @@ def ecran_bebes(pregnant=True, babies=None) -> str:
     for i, baby in enumerate(babies):
         cx = 12 + (i % 2) * 194
         cy = y + (i // 2) * 88
-        owner_text = "vit avec toi" if baby["owner"] == "toi" else "vit ailleurs"
-        owner_color = GREEN if baby["owner"] == "toi" else DIM
-        b.append(baby_cell(cx, cy, baby, baby["color"], owner_text, owner_color))
+        b.append(baby_cell(cx, cy, baby))
     return page("".join(b))
 
 
@@ -330,10 +408,63 @@ def ecran_naissance() -> str:
     b.append(text(card_x, card_y + 8, "Naissance !", 20, RED, 500, 340, "center"))
     b.append(f'<div style="position:absolute;left:{card_x + 95}px;top:{card_y + 44}px">{svg_baby(9, 150, RED)}</div>')
     b.append(text(card_x + 20, card_y + 236, "Radis", 26, RED, 600, 300, "center"))
-    b.append(text(card_x + 20, card_y + 270, "generation 1 - 10 / 10 bebes", 12, DIM, 400, 300, "center"))
+    b.append(text(card_x + 20, card_y + 266, "terroriste - 30 / 30 PV", 12, "#FF7A1A", 400, 300, "center"))
+    b.append(text(card_x + 20, card_y + 292, "generation 1 - 10 / 10 bebes", 12, DIM, 400, 300, "center"))
     b.append(box(card_x + 90, card_y + 326, 160, 44, "#2E7D5B", 12))
     b.append(text(card_x + 90, card_y + 340, "Fermer", 16, TEXT, 400, 160, "center"))
     return page("".join(b))
+
+
+def ecran_bebe() -> str:
+    """La fiche d'un bebe : caractere, points de vie, bouton Activer."""
+    card_x, card_y = 35, 55
+    tint = PINK
+    name, col, hint = PERSO[1]
+    b = [f'<div style="position:absolute;inset:0;background:rgba(0,0,0,0.7)"></div>']
+    b.append(box(card_x, card_y, 340, 392, CARD, 18, tint, 1, 0.5))
+    b.append(text(card_x, card_y + 8, "Bebe", 20, tint, 500, 340, "center"))
+    b.append(f'<div style="position:absolute;left:{card_x + 95}px;top:{card_y + 44}px">{svg_baby(1, 150, tint)}</div>')
+    b.append(text(card_x + 20, card_y + 236, "Nougat", 26, tint, 600, 300, "center"))
+    b.append(text(card_x + 20, card_y + 266, f"{name} - 18 / 30 PV", 12, col, 400, 300, "center"))
+    b.append(text(card_x + 20, card_y + 292, hint, 12, DIM, 400, 300, "center"))
+    b.append(box(card_x + 16, card_y + 326, 148, 44, "#2E7D5B", 12))
+    b.append(text(card_x + 16, card_y + 340, "Activer", 16, TEXT, 400, 148, "center"))
+    b.append(box(card_x + 176, card_y + 326, 148, 44, "#5A2740", 12))
+    b.append(text(card_x + 176, card_y + 340, "Fermer", 16, TEXT, 400, 148, "center"))
+    return page("".join(b))
+
+
+def ecran_pouvoir() -> str:
+    """Le resultat d'un pouvoir : l'explosion du terroriste."""
+    card_x, card_y = 35, 55
+    col = "#FF7A1A"
+    b = [f'<div style="position:absolute;inset:0;background:rgba(0,0,0,0.7)"></div>']
+    b.append(box(card_x, card_y, 340, 392, CARD, 18, col, 1, 0.5))
+    b.append(text(card_x, card_y + 8, "Pouvoir", 20, col, 500, 340, "center"))
+    b.append(f'<div style="position:absolute;left:{card_x + 95}px;top:{card_y + 44}px">{burst_svg(150)}</div>')
+    b.append(text(card_x + 20, card_y + 238,
+                  "Boom ! -80 % a tous les autres,\net elle a explose.", 12, DIM, 400, 300, "center"))
+    b.append(box(card_x + 90, card_y + 326, 160, 44, "#2E7D5B", 12))
+    b.append(text(card_x + 90, card_y + 340, "Fermer", 16, TEXT, 400, 160, "center"))
+    return page("".join(b))
+
+
+def feuille_persos() -> str:
+    W, H = 1200, 400
+    b = [text(0, 18, "Cinq caractères, cinq pouvoirs", 26, TEXT, 600, W, "center"),
+         text(0, 58, "tirés du génome, révélés à la naissance, un seul usage",
+              14, DIM, 400, W, "center")]
+    for i, kind in enumerate(range(1, 6)):
+        name, col, hint = PERSO[kind]
+        x = 40 + i * 228
+        y = 108
+        b.append(box(x, y, 208, 246, CARD, 16, col, 1, 0.35))
+        b.append(box(x, y, 208, 4, col, 2))
+        b.append(f'<div style="position:absolute;left:{x + 72}px;top:{y + 30}px">{perso_glyph(kind, 64)}</div>')
+        b.append(text(x, y + 112, name, 20, col, 600, 208, "center"))
+        b.append(text(x + 14, y + 148, hint.replace("\\n", "\n"), 11, DIM, 400, 180, "center"))
+        b.append(text(x, y + 208, "30 PV", 11, col, 500, 208, "center"))
+    return page("".join(b), W, H, BG)
 
 
 def feuille_bebes() -> str:
@@ -381,17 +512,10 @@ def protocole() -> str:
         b.append(f'<div style="position:absolute;left:{x:.2f}px;top:162px;width:{w:.2f}px;height:8px;'
                  f'background:{rgba(color, .45)}"></div>')
         b.append(text(x, 178, str(start), 8, DIM, 400, w, "center"))
-    # groupes
-    groups = [(0, 6, "en-tête"), (6, 12, "identités"), (18, 20, "ids du couple"),
-              (38, 8, "génome"), (46, 8, "caractéristiques"), (54, 4, "vie"),
-              (58, 12, "nom"), (70, 2, "contrôle")]
-    for start, n, label in groups:
-        x = start * cell_w
-        w = n * cell_w
-        b.append(f'<div style="position:absolute;left:{x:.2f}px;top:200px;width:{w - 2:.2f}px;height:28px;'
-                 f'border-top:1px solid rgba(154,143,176,.45)"></div>')
-        b.append(text(x, 208, label, 11, TEXT, 500, W - x, "right" if start + n == 72 else "center"))
-    b.append(text(0, 258, "12 types : HELLO · MARRY_REQ/ACK · FIGHT_REQ/ACK · DIVORCE/ACK · BABY_REQ/ACK · STEAL/ACK · STATE",
+    b.append(text(0, 210, "en-tête 0–5 · identités 6–17 · couple 18–37 · génome 38–45 · "
+                           "caractéristiques 46–53 · vie 54–57 · nom 58–69 · CRC 70–71",
+                  11, DIM, 400, W, "center"))
+    b.append(text(0, 258, "14 types : HELLO · MARRY_REQ/ACK · FIGHT_REQ/ACK · DIVORCE/ACK · BABY_REQ/ACK · STEAL/ACK · STATE · POWER/ACK",
                   12, DIM, 400, W, "center"))
     return page("".join(b), W, H, "#0E0718")
 
@@ -416,14 +540,14 @@ def duo() -> str:
     b.append(text(96, 190, "2 Family Pets", 64, TEXT, 700))
     b.append(text(96, 268, "Deux montres. Deux compagnons.\nUne histoire qui se souvient.", 24, "#D9C9EE", 400))
     b.append(text(96, 356, "Sans cloud · sans compte · en Bluetooth, de montre à montre", 15, DIM, 400))
-    for i, (label, color) in enumerate([("Mémoire persistante", YELLOW), ("10 bébés, 10 silhouettes", PINK),
+    for i, (label, color) in enumerate([("Mémoire persistante", YELLOW), ("10 bébés, 5 caractères", PINK),
                                         ("Personnalisable", CYAN)]):
         y = 420 + i * 50
         b.append(f'<div style="position:absolute;left:96px;top:{y + 7}px;width:8px;height:8px;border-radius:4px;background:{color}"></div>')
         b.append(text(120, y, label, 17, TEXT, 500))
     b.append(watch(760, 150, 0.90, "../../docs/img/ecran-accueil.png", "montre 1 — Maki"))
     b.append(watch(1160, 150, 0.90, "../../docs/img/ecran-accueil-sushi.png", "montre 2 — Sushi"))
-    b.append(text(96, 620, "Prototype fonctionnel · ESP32-S3 · 1 483 vérifications automatiques", 13, DIM, 400))
+    b.append(text(96, 620, "Prototype fonctionnel · ESP32-S3 · 1 576 vérifications automatiques", 13, DIM, 400))
     return page("".join(b), W, H, BG)
 
 
@@ -478,6 +602,9 @@ def main() -> int:
         ("bebes2.html", ecran_bebes(False), 410, 502, "ecran-bebes.png", 2.0),
         ("mariage.html", ecran_mariage(), 410, 502, "ecran-mariage.png", 2.0),
         ("naissance.html", ecran_naissance(), 410, 502, "ecran-naissance.png", 2.0),
+        ("bebe.html", ecran_bebe(), 410, 502, "ecran-bebe.png", 2.0),
+        ("pouvoir.html", ecran_pouvoir(), 410, 502, "ecran-pouvoir.png", 2.0),
+        ("persos.html", feuille_persos(), 1200, 440, "personnalites.png", 2.0),
         ("bebes-dix.html", feuille_bebes(), 1180, 520, "bebes-dix.png", 2.0),
         ("protocole.html", protocole(), 1300, 300, "protocole.png", 2.0),
         ("duo.html", duo(), 1600, 780, "duo.png", 1.5),
