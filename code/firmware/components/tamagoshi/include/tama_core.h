@@ -27,6 +27,21 @@ extern "C" {
    a exactement autant de formes que de places, donc a dix bebes la collection
    couvre les dix silhouettes et les dix teintes, chacune une seule fois. */
 #define TAMA_BABY_SHAPES  10
+/* Points de vie d'un bebe. La piranha en retire trois par minute : trente
+   points, c'est donc dix minutes par bebe, et trois bebes en une demi-heure —
+   exactement la duree de son acharnement. */
+#define TAMA_BABY_HP      30
+/* Duree d'un pouvoir, en secondes : une demi-heure pour la piranha comme pour
+   l'aura. */
+#define TAMA_POWER_S      1800
+/* La piranha frappe une fois par minute. */
+#define TAMA_PIRANHA_PERIOD_S  60
+/* Ce qu'elle retire a chaque coup. */
+#define TAMA_PIRANHA_DMG  3
+/* Part des points de vie qu'emporte le terroriste (8/10 = 80 %). */
+#define TAMA_TERRO_NUM    8
+#define TAMA_TERRO_DEN    10
+
 /* Duree d'une grossesse, en secondes : une heure. */
 #define TAMA_GESTATION_S  3600
 /* Mise au point : une grossesse de 90 s pour ne pas attendre une heure. Ne
@@ -37,9 +52,23 @@ extern "C" {
 #endif
 /* v3 : collection de bebes + grossesse (1 h) a la place du bebe unique.
    v4 : chaque bebe a une silhouette en plus de sa teinte.
-   Une sauvegarde v1/v2/v3 se relit sans les champs nouveaux (voir
+   v5 : chaque bebe a une personnalite, des points de vie et un pouvoir
+        (consomme une fois), et l'etat retient l'effet en cours.
+   Une sauvegarde v1/v2/v3/v4 se relit sans les champs nouveaux (voir
    tama_codec.c). */
-#define TAMA_SAVE_VERSION  4
+#define TAMA_SAVE_VERSION  5
+
+/* Personnalite d'un bebe. Tiree a la conception, revelee a la naissance,
+   activee en touchant sa vignette. Chaque pouvoir ne part qu'une fois. */
+enum {
+    TAMA_PERSO_NONE    = 0,
+    TAMA_PERSO_PIRANHA = 1,   /* tue un bebe toutes les dix minutes      */
+    TAMA_PERSO_NEUTRE  = 2,   /* ne fait rien                            */
+    TAMA_PERSO_TERRO   = 3,   /* explose : -80 % a tous, et elle meurt    */
+    TAMA_PERSO_SOLAIRE = 4,   /* rend tous les points de vie a tous      */
+    TAMA_PERSO_AURA    = 5,   /* protege la collection pendant 30 min    */
+};
+#define TAMA_PERSO_COUNT  5
 
 /* Etapes de vie. */
 enum {
@@ -103,7 +132,24 @@ typedef struct {
     uint8_t  present;           /* 1 si on connait ce bebe */
     uint8_t  color;             /* TAMA_BABY_COLORS : sa teinte, a vie */
     uint8_t  shape;             /* TAMA_BABY_SHAPES : sa silhouette, a vie */
+    uint8_t  perso;             /* TAMA_PERSO_* : son caractere, a vie */
+    uint8_t  hp;                /* 0..TAMA_BABY_HP */
+    uint8_t  used;              /* 1 quand son pouvoir est parti */
 } tama_baby_t;
+
+/*
+ * Effet en cours sur la collection. Un seul a la fois : c'est une mecanique
+ * de jeu simple, et cela evite de cumuler deux acharnements.
+ *   kind 0  : rien
+ *   piranha : frappe toutes les minutes jusqu'a `until`
+ *   aura    : annule les attaques jusqu'a `until`
+ */
+typedef struct {
+    uint8_t  kind;
+    uint32_t author;            /* id du bebe qui a declenche   */
+    uint32_t until;             /* unix : fin de l'effet        */
+    uint32_t next;              /* unix : prochain coup (piranha) */
+} tama_effect_t;
 
 /*
  * Grossesse : le bebe est tire au moment de la demande (les deux montres
@@ -150,6 +196,12 @@ typedef struct {
        meme sans mariage (l'identifiant suffit, le nom est un libelle). */
     uint32_t     last_peer;
     char         last_peer_name[TAMA_NAME_LEN];
+    /* v5 : l'effet en cours (piranha ou aura) et de quoi ignorer un pouvoir
+       recu deux fois par le BLE. */
+    tama_effect_t eff;
+    uint32_t     power_seq;     /* heure du dernier pouvoir applique   */
+    uint32_t     power_last;    /* bebe auteur de ce pouvoir           */
+    uint32_t     power_count;   /* pouvoirs declenches, a vie         */
 } tama_state_t;
 
 /* ---- outils ---------------------------------------------------------- */
@@ -234,6 +286,13 @@ uint8_t  tama_baby_pick_color(const tama_state_t *s,
  * deja present. Stable une fois ecrite dans tama_baby_t.shape. */
 uint8_t  tama_baby_pick_shape(const tama_state_t *s,
                               const uint8_t genome[TAMA_GENOME_LEN]);
+/* Personnalite du bebe : elle aussi tiree de son genome, donc la meme sur les
+ * deux montres sans avoir a la transmettre. Stable une fois ecrite dans
+ * tama_baby_t.perso. */
+uint8_t  tama_baby_pick_perso(const uint8_t genome[TAMA_GENOME_LEN]);
+/* Libelle affichable ("piranha", "neutre", ...) et teinte de la personnalite. */
+const char *tama_perso_name(uint8_t perso);
+uint32_t    tama_perso_rgb(uint8_t perso);
 /* Couleur affichable (0xRRGGBB) d'une teinte de bebe. */
 uint32_t tama_color_rgb(uint8_t index);
 
@@ -256,6 +315,38 @@ bool     tama_expect_baby(tama_state_t *s, const tama_baby_t *baby,
 /* A appeler au demarrage et a chaque seconde. Retourne 1 si un bebe vient de
  * naitre (l'appelant sauvegarde et previent l'utilisateur). */
 int      tama_pregnancy_update(tama_state_t *s, uint32_t now);
+
+/* ---- pouvoirs des bebes ---------------------------------------------- */
+/*
+ * Un bébé a un caractère, tiré de son génome. Son pouvoir ne part qu'une
+ * fois, en touchant sa vignette. Les dégâts sont calculés à partir de l'heure
+ * de déclenchement (`at`), jamais de l'heure courante : la montre qui reçoit
+ * le pouvoir par le BLE rejoue exactement la même chose, même si son horloge
+ * retarde de quelques secondes.
+ */
+typedef struct {
+    uint8_t  fired;      /* 1 : le pouvoir est parti                */
+    uint8_t  kind;       /* TAMA_PERSO_* qui a agi                  */
+    uint8_t  blocked;    /* 1 : une aura a tout annule               */
+    uint8_t  deaths;     /* bébés morts pendant l'action             */
+    uint8_t  changed;    /* des points de vie ont bougé              */
+    uint32_t author;     /* bébé auteur                              */
+    uint32_t victim;     /* premier bébé frappé (0 si aucun)         */
+} tama_power_t;
+
+/* Declenche le pouvoir d'un bebe. Retourne 1 si c'est parti, 0 si le bebe ne
+ * peut pas (absent, mort, pouvoir deja utilise), -1 si une aura a bloque. */
+int  tama_power_fire(tama_state_t *s, uint32_t baby_id, uint32_t at,
+                     tama_power_t *out);
+/* Fait avancer l'effet en cours jusqu'a `now` (piranha). Retourne 1 si l'etat
+ * a change : l'appelant sauvegarde et rafraichit. */
+int  tama_power_tick(tama_state_t *s, uint32_t now, tama_power_t *out);
+/* Efface l'effet en cours (divorce, memoire remise a zero). */
+void tama_power_clear(tama_state_t *s);
+/* Secondes restantes de l'effet en cours, 0 s'il n'y en a pas. */
+int  tama_power_left(const tama_state_t *s, uint32_t now);
+/* Vrai si ce bebe peut encore declencher son pouvoir. */
+bool tama_baby_can_act(const tama_state_t *s, uint32_t baby_id);
 
 #ifdef __cplusplus
 }

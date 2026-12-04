@@ -94,8 +94,9 @@ avec **sa silhouette** et **sa teinte**.
 │  │            Faire un bebe           │  │  seulement si c'est possible
 │  └────────────────────────────────────┘  │
 │  ┌──────────────┐  ┌──────────────┐      │
-│  │ (rond) Minus │  │ (coeur) Plume│      │  une forme et une teinte
-│  │  gen. 1      │  │  gen. 1      │      │  par bébé, jamais les mêmes
+│  │ (rond) Minus │  │ (coeur) Plume│      │  une forme, une teinte,
+│  │ ( )aura gen.1│  │ (*)ter. gen.1│      │  un caractere, une barre de vie
+│  │ [=========]  │  │ [=======---] │      │
 │  └──────────────┘  └──────────────┘      │
 └──────────────────────────────────────────┘
 ```
@@ -119,13 +120,49 @@ avec **sa silhouette** et **sa teinte**.
   absolue**. Une montre éteinte accouche donc au rallumage, une heure plus tard,
   toute seule — et si son horloge est revenue en arrière, la grossesse repart
   de zéro au lieu de durer un temps absurde.
-* La collection **survit à l'extinction** (NVS, version 4 de la sauvegarde :
-  dix bébés tiennent dans moins d'un kilooctet) ; elle n'est effacée que par un
-  **divorce**, comme le reste de la mémoire du couple.
+* La collection **survit à l'extinction** (NVS, version 5 de la sauvegarde :
+  dix bébés, avec leur caractère et leurs points de vie, tiennent dans moins
+  d'un kilooctet) ; elle n'est effacée que par un **divorce**, comme le reste de la
+  mémoire du couple.
 
 La naissance affiche une carte « Naissance ! » : le bébé **en grand** (sa
-silhouette, sa teinte, 150 px), son nom, sa génération et sa place dans la
-collection, puis « Fermer ».
+silhouette, sa teinte, 150 px), son nom, **son caractère** (c'est là qu'il se
+révèle), sa génération et sa place dans la collection, puis « Fermer ».
+
+### Les caractères et leurs pouvoirs
+
+Chaque bébé reçoit, **à sa conception**, un caractère tiré de son génome — donc
+le même sur les deux montres, sans avoir à le transmettre. Il ne change plus.
+Il se **révèle à la naissance** et s'active en touchant la vignette du bébé :
+la fiche montre sa silhouette en grand, son nom, son caractère, ses points de
+vie et un bouton **Activer**.
+
+| Caractère | Pouvoir | Durée |
+|---|---|---|
+| **piranha** | retire 3 PV par minute au premier bébé vivant ; chaque bébé tombe en 10 minutes | 30 minutes |
+| **neutre** | ne fait rien du tout (trois « z » s'envolent) | instantané |
+| **terroriste** | explose : −80 % des PV à tous les autres, et elle meurt | instantané |
+| **solaire** | rend ses 30 PV à toute la collection | instantané |
+| **aura** | protège la collection de toute attaque | 30 minutes |
+
+* **30 points de vie** par bébé (`TAMA_BABY_HP`) : à 3 PV par minute, la
+  piranha tue un bébé toutes les dix minutes, trois en une demi-heure. La barre
+  de vie de la vignette passe du vert au jaune puis au rouge.
+* **Un pouvoir ne part qu'une fois.** Une fois utilisé, le signe du caractère
+  reste mais s'estompe ; la fiche dit « Son pouvoir a déjà servi ».
+* **Piranha et terroriste demandent confirmation** (« il n'y a pas de retour en
+  arrière »), comme le mariage et le combat. Les trois autres partent au
+  premier appui.
+* **Un seul effet à la fois.** Une aura en cours **annule** une piranha (elle ne
+  se consume pas et pourra repartir plus tard) ; le terroriste explose quand
+  même, mais ne touche personne.
+* **Les dégâts sont calculés à partir de l'heure de déclenchement**, jamais de
+  l'heure courante. La montre qui reçoit le pouvoir par le BLE rejoue donc
+  exactement la même chose, même si son horloge retarde de quelques secondes.
+* **La piranha continue montre éteinte** : au rallumage, la montre rattrape
+  tous les coups dus d'un seul élan, avant d'afficher la collection.
+* Un bébé **mort disparaît** de la collection (son emplacement se libère, une
+  nouvelle naissance peut le reprendre). Le divorce efface tout, comme avant.
 
 ### Les six actions
 
@@ -538,8 +575,8 @@ genome[8] | hp atk def spd | generation stage hunger joy |
 name[12] | crc16
 ```
 
-12 types : `HELLO`, `MARRY_REQ/ACK`, `FIGHT_REQ/ACK`, `DIVORCE/ACK`,
-`BABY_REQ/ACK`, `STEAL/ACK`, `STATE`.
+14 types : `HELLO`, `MARRY_REQ/ACK`, `FIGHT_REQ/ACK`, `DIVORCE/ACK`,
+`BABY_REQ/ACK`, `STEAL/ACK`, `STATE`, `POWER/ACK`.
 
 Points de conception :
 
@@ -554,6 +591,14 @@ Points de conception :
 - **Vol de bébé** : seul le vainqueur envoie `STEAL` ; le gardien applique le
   changement, renvoie les données complètes du bébé, et le vainqueur les stocke.
   Le bébé reste **unique** (un seul propriétaire), ce qui donne un sens au vol.
+- **Pouvoir rejoué, pas transmis** : un `POWER` ne transporte que l'identifiant
+  du bébé et l'heure du déclenchement (`nonce`). Le destinataire appelle la même
+  fonction `tama_power_fire()`, avec cette heure-là : il arrive au même résultat
+  sans qu'on lui envoie les dégâts. Un `POWER` reçu deux fois est reconnu
+  (`power_seq` + `power_last`) et simplement acquitté. Si l'autre montre est
+  hors de portée, l'émetteur réessaie trois fois puis le dit dans son journal ;
+  les deux collections divergent alors jusqu'au prochain pouvoir — c'est la
+  limite assumée de cette mécanique.
 
 ### La sauvegarde versionnée
 
@@ -574,9 +619,9 @@ par nature : la **liste des montres trouvées**, qui est une découverte BLE —
 l'application relance donc un scan toute seule à l'ouverture (15 s), et
 réaffiche le partenaire retenu en attendant.
 
-Taille d'un bébé dans le blob : **42 octets plus son nom** (~48 octets en
-pratique), soit ~480 octets pour dix bébés. `TAMA_CODEC_MAX` (2048 o) laisse de
-la marge pour la collection complète et les champs à venir.
+Taille d'un bébé dans le blob : **45 octets plus son nom** (~50 octets en
+pratique, depuis la v5), soit ~500 octets pour dix bébés. `TAMA_CODEC_MAX`
+(2048 o) laisse de la marge pour la collection complète et les champs à venir.
 
 - La sérialisation est **explicite** (champ par champ), jamais un `memcpy` de
   la structure : ajouter un champ en v2 ne fera pas relire de travers une
@@ -597,7 +642,15 @@ la marge pour la collection complète et les champs à venir.
   conservées et les silhouettes sont attribuées à la lecture, une par bébé,
   avec la même règle qu'à la naissance. Vérifié par `relecture d'une sauvegarde
   v3` sur la montre.
-- **Sens unique** : une fois qu'une montre a écrit en v4, un retour au firmware
+- **v4 → v5** : la v5 ajoute, pour chaque bébé (collection et grossesse),
+  `perso`, `hp` et `used` après `shape`, puis, tout à la fin, l'**effet en
+  cours** (nature, auteur, fin, prochain coup) et la mémoire des pouvoirs reçus
+  par le BLE. Une sauvegarde v4 se relit : le caractère est tiré du génome
+  (même règle qu'à la naissance), les points de vie sont rendus pleins et les
+  pouvoirs sont disponibles. Vérifié par `relecture d'une sauvegarde v4`, et sur
+  la montre : une collection v4 de deux bébés (Pépin, Grain) est passée en v5
+  avec ses silhouettes, ses teintes et deux caractères (`aura`, `terroriste`).
+- **Sens unique** : une fois qu'une montre a écrit en v5, un retour au firmware
   antérieur refuserait le blob (`-2`) et repartirait d'un état neuf. Pour
   redescendre, effacer la mémoire d'abord.
 
@@ -661,13 +714,15 @@ impriment leur résultat avant tout le reste :
 [ ok ] bebe partage et codec
 [ ok ] relecture d'une sauvegarde v2
 [ ok ] relecture d'une sauvegarde v3
+[ ok ] relecture d'une sauvegarde v4
+[ ok ] personnalites et pouvoirs
 [ ok ] grossesse, portee et divorce
 [ ok ] memoire du partenaire
 [ ok ] garde et vol
 [ ok ] determinisme du combat
 [ ok ] messages
 [ ok ] journal circulaire
-1483 verifications, 0 test(s) en echec
+1576 verifications, 0 test(s) en echec
 ```
 
 Ne pas oublier de recompiler ensuite avec `-DTAMA_CORETEST=OFF` (la valeur reste
@@ -687,10 +742,16 @@ $d='components\tamagoshi'
 Les tests couvrent : état par défaut, mariage → divorce → troisième montre,
 bébé partagé, sérialisation et corruption, **relecture d'une sauvegarde v2**,
 **relecture d'une sauvegarde v3** (teintes conservées, silhouettes attribuées),
-**grossesse d'une heure et collection** (échéance, horloge qui recule, teintes et
-silhouettes toutes différentes, forme conservée quand un bébé change de garde,
-divorce qui efface tout), garde et vol, déterminisme du combat dans les deux
-sens, aller-retour des messages, journal circulaire.
+**relecture d'une sauvegarde v4** (caractère tiré du génome, PV rendus pleins),
+**personnalités et pouvoirs** (tirage stable et complet des cinq caractères,
+piranha qui tue un bébé toutes les dix minutes puis s'arrête au bout d'une
+demi-heure, aura qui annule l'attaque sans la consommer, terroriste qui retire
+80 % et meurt — protégé ou non —, solaire qui rend les PV, neutre consommé sans
+effet, divorce qui efface l'effet, aller-retour du caractère et des PV en
+sauvegarde), **grossesse d'une heure et collection** (échéance, horloge qui
+recule, teintes et silhouettes toutes différentes, forme conservée quand un bébé
+change de garde, divorce qui efface tout), garde et vol, déterminisme du combat
+dans les deux sens, aller-retour des messages, journal circulaire.
 
 Ce qui **n'est pas** testable sans les montres : la pile BLE réelle, la portée,
 la consommation, le rendu du GIF sur la dalle AMOLED, et le tactile. Les écrans
@@ -730,6 +791,7 @@ dialogue entre **deux** montres (une seule était branchée).
 
 | Version | Date | Contenu |
 |---|---|---|
+| 0.17 | 2026-12-04 | **les bébés ont un caractère** : piranha, neutre, terroriste, solaire ou aura, tiré du génome à la conception et révélé à la naissance, activé en touchant la vignette. Chaque bébé a **30 points de vie** (barre sur la vignette, fiche détaillée au doigt) et **un pouvoir qui ne part qu'une fois** : la piranha retire 3 PV par minute pendant une demi-heure, le terroriste explose (−80 % à tous, et meurt), le solaire rend tous les PV, l'aura protège la collection trente minutes, le neutre ne fait rien. Piranha et terroriste **redemandent confirmation**. Les dégâts se calculent sur l'**heure de déclenchement**, donc la montre qui reçoit le `POWER` par le BLE rejoue exactement la même chose ; un acharnement **continue montre éteinte** et se rattrape au rallumage. Cinq **petites animations dessinées** (mâchoire, « z », explosion, soleil, anneaux) remplacent toute image : zéro octet de flash. Sauvegarde **v5** (`perso`, `hp`, `used` par bébé + l'effet en cours, migration v4 automatique), tests du cœur à **1 576 vérifications** avec la relecture d'une sauvegarde v4 |
 | 0.16 | 2026-12-02 | **dix silhouettes** : chaque bébé a désormais **sa forme** en plus de sa teinte — rond, œuf, carré, triangle, étoile, cœur, hexagone, goutte, fleur, losange — tirée du génome et jamais deux fois la même dans une portée, si bien qu'une collection pleine montre les dix formes et les dix couleurs. Les silhouettes sont **dessinées** (polygones remplis en éventail de triangles, visage posé dans une boîte propre à chaque forme : sinon les yeux débordent du triangle ou de la goutte) ; **la carte « Naissance ! » montre le bébé en grand** (150 px) au lieu de l'animation du compagnon teintée ; sauvegarde **v4** (`shape` après `color`, migration v3 automatique qui attribue les silhouettes à la lecture), tests du cœur à **1 483 vérifications** avec la relecture d'une sauvegarde v3 |
 | 0.15 | 2026-12-02 | **le compte à rebours des deux côtés** : la montre qui reçoit la demande de bébé prévenait son écran *après* avoir répondu (l'envoi peut reprendre trois fois) et la carte de grossesse n'était pas reconstruite si l'on était sur la page « Bebes » — d'où une grossesse en mémoire mais rien à l'écran. Ordre corrigé (état → écran → réponse), page qui se répare toute seule, compte à rebours journalisé une fois par minute. Demande de bébé **idempotente** (nonce de réponse tiré de la demande, renvoi à 9 s, confirmation au lieu d'un refus) ; **bouton retour** des pages « Bebes » et « Réseau » déplacé à 22 px du bord avec une cible de 62 × 62 (il ne répondait pas, collé au bord de la dalle) ; refus de grossesse enfin journalisés avec leur raison |
 | 0.14 | 2026-12-02 | **les bébés deviennent une portée** : la tuile « Bebes » ouvre une **collection de dix bébés**, chacun avec **sa couleur** (douze teintes, jamais deux fois la même dans une portée) et son visage dessiné (aucun octet de flash par bébé) ; « Faire un bebe » ouvre une **grossesse d'une heure** — l'œuf porte la couleur du bébé à venir, un compte à rebours et une barre l'accompagnent — puis le bébé naît tout seul, même montre éteinte (échéance absolue), avec la carte « Naissance ! » qui joue l'animation du compagnon teintée ; sauvegarde **v3** (le bébé unique devient une liste, migration v1/v2 automatique, un bébé coûte 42 octets plus son nom) ; **le divorce efface les bébés et la grossesse** ; tests du cœur exécutés **sur la montre** (`-DTAMA_CORETEST=ON`, 1 437 vérifications) faute de compilateur hôte, plus un test de relecture d'une sauvegarde v2 |

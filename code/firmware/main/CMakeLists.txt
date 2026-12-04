@@ -11,7 +11,7 @@ idf_component_register(
 # Bancs d'ecran (XZ_AUTOTEST, XZ_BABYSNAP...) : ils ne sont pas actives par
 # defaut. Pour une campagne de captures, ajouter temporairement ici
 #   target_compile_definitions(${COMPONENT_LIB} PRIVATE
-#       XZ_AUTOTEST=1 XZ_AUTOTEST_PAGE=6 XZ_BABYSNAP=1)
+#       XZ_AUTOTEST=1 XZ_AUTOTEST_PAGE=6 XZ_POWERSNAP=1)
 # avec -DTAMA_DEMO_BABY=ON cote composant, puis recompiler sans.
 
 # NE PAS ajouter -O2 ici. Le projet est compile en -Og, ce qui coute de la

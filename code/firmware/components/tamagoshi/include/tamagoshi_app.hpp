@@ -43,9 +43,12 @@ private:
     struct Cmd {
         uint8_t  op;
         uint32_t peer;
+        /* Deux arguments libres : heure du pouvoir et bebe concerne. */
+        uint32_t a;
+        uint32_t b;
     };
     enum { OP_NONE = 0, OP_BLE_ON, OP_SCAN_ON, OP_SCAN_OFF, OP_MARRY, OP_FIGHT,
-           OP_DIVORCE, OP_BABY };
+           OP_DIVORCE, OP_BABY, OP_POWER };
 
     struct UiEvt {
         uint8_t  kind;
@@ -59,7 +62,8 @@ private:
         tama_msg_t m;
         uint32_t   peer;
     };
-    enum { UI_REFRESH = 0, UI_TOAST, UI_PEER, UI_BUSY, UI_OVERLAY, UI_OV_HIDE };
+    enum { UI_REFRESH = 0, UI_TOAST, UI_PEER, UI_BUSY, UI_OVERLAY, UI_OV_HIDE,
+           UI_POWER };
 
     /*
      * Surcouche animee : une seule carte pour toutes les actions (mariage,
@@ -77,6 +81,9 @@ private:
         OV_FIGHT_NO,         /* defi refuse, ou personne n'a repondu   */
         OV_DIVORCE,          /* divorce, des deux cotes                */
         OV_BABY,             /* un bebe vient de naitre                */
+        OV_BABY_CARD,        /* fiche d'un bebe : caractere, PV, pouvoir */
+        OV_POWER_ASK,        /* confirmer une attaque (piranha, terro) */
+        OV_POWER_RUN,        /* le pouvoir part : animation + bilan    */
     };
 
     /* ---- construction --------------------------------------------- */
@@ -108,6 +115,15 @@ private:
     int  tick_pregnancy(void);
     /* Affiche l'arrivee du dernier ne (tache d'interface seulement). */
     void show_birth(void);
+    /* Fiche d'un bebe et declenchement de son pouvoir. */
+    void show_baby_card(uint32_t baby_id);
+    void fire_power(uint32_t baby_id);
+    void show_power_result(uint32_t baby_id, const tama_power_t *r);
+    /* Fait avancer l'effet en cours (piranha) ; retourne 1 si l'etat a bouge. */
+    int  tick_power(void);
+    /* Petites animations dessinees (un dessin par pouvoir). */
+    void fx_play(int kind, uint32_t color);
+    void fx_stop(void);
     /* Nom qu'une montre voisine annonce en ce moment, ou nullptr si elle
        n'a pas encore ete entendue. */
     const char *peer_live_name(uint32_t id) const;
@@ -165,6 +181,9 @@ private:
     static void worker_entry(void *arg);
     void worker_loop(void);
     void post_cmd(uint8_t op, uint32_t peer);
+    /* Commande avec deux arguments : le pouvoir parti, et son heure. */
+    void post_power_cmd(uint32_t peer, uint32_t baby, uint32_t at);
+    void do_power(uint32_t peer, uint32_t baby, uint32_t at);
     void do_discover(bool on);
     void do_marry(uint32_t peer);
     void do_fight(uint32_t peer);
@@ -196,6 +215,7 @@ private:
     static void on_peer_row_cb(lv_event_t *e);
     static void on_overlay_yes(lv_event_t *e);
     static void on_overlay_no(lv_event_t *e);
+    static void on_baby_cb(lv_event_t *e);
     static void on_net_row_cb(lv_event_t *e);
     static void on_net_scan_cb(lv_event_t *e);
     static void on_kb_ready(lv_event_t *e);
@@ -265,6 +285,13 @@ private:
     lv_obj_t *_ov_baby = nullptr;
     lv_obj_t *_ov_big = nullptr;
     lv_obj_t *_ov_msg = nullptr;
+    /* Ligne du milieu : « piranha - 24 / 30 PV » sur la fiche d'un bebe. */
+    lv_obj_t *_ov_sub = nullptr;
+    /* Zone des petites animations de pouvoir (150x150, dessinee au trait). */
+    lv_obj_t *_fx = nullptr;
+    int       _fx_kind = 0;
+    uint32_t  _sel_baby = 0;        /* bebe dont la fiche est ouverte */
+    uint8_t   _power_kind = 0;      /* caractere en cours d'animation */
     lv_obj_t *_ov_yes = nullptr;
     lv_obj_t *_ov_yes_lbl = nullptr;
     lv_obj_t *_ov_no = nullptr;
