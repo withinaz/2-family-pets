@@ -41,7 +41,7 @@ Trois convictions guident la conception :
 | **Matériel** | deux montres à écran AMOLED 410 × 502, ESP32-S3, Bluetooth 5, batterie |
 | **Logiciel** | un firmware dédié, sans application mobile obligatoire |
 | **Expérience** | six actions : chercher, marier, battre, divorcer, bébés, vol de bébé |
-| **Collection** | dix bébés par couple, dix silhouettes, dix teintes, une grossesse d'une heure |
+| **Collection** | dix bébés par couple, dix silhouettes, dix teintes, **cinq caractères**, une grossesse d'une heure |
 | **Personnalisation** | nom, animation, icône de lanceur, réglés depuis un studio local |
 | **Mémoire** | tout survit à l'extinction, sauf ce que le divorce efface |
 
@@ -99,7 +99,7 @@ montrer :
 
 1. **La démonstration** : deux montres, une demande en mariage, un bébé qui
    naît, un divorce qui efface tout.
-2. **La preuve technique** : 1 483 vérifications, un protocole documenté, un
+2. **La preuve technique** : 1 576 vérifications, un protocole documenté, un
    studio, un historique de bugs corrigés — ce dépôt.
 3. **La promesse** : un objet à deux, sans cloud, personnalisable, dont on
    connaît déjà l'expérience.

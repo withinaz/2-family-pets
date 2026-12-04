@@ -6,7 +6,7 @@ vitrine ; ces fichiers vont plus loin.
 | Document | Pour qui | Contenu |
 |---|---|---|
 | [01 · La vision](01-vision.md) | investisseur, partenaire | le problème, l'idée, le produit, le public, les pistes de modèle, la campagne |
-| [02 · L'expérience](02-experience.md) | designer, curieux | chaque écran, chaque icône, chaque action, les textes, les délais, les états |
+| [02 · L'expérience](02-experience.md) | designer, curieux | chaque écran, chaque icône, chaque action, les caractères et leurs pouvoirs, les textes, les délais |
 | [03 · La technique](03-technique.md) | ingénieur | pile, mémoire, tâches, Bluetooth, protocole, persistance, tests, sécurité |
 | [04 · La fabrication](04-fabrication.md) | développeur, atelier | studio, variantes, compilation, flash, captures, dépannage |
 | [05 · Les bugs](05-bugs.md) | ingénieur, investisseur technique | les bugs du projet : symptôme, mesure, cause, correctif, preuve |

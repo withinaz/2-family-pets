@@ -109,21 +109,23 @@ Une seule ligne, qui résume l'état le plus vivant :
 ┌──────────────────────────────────────────┐
 │  (<)   Bebes                      4 / 10 │  en-tête de 72 px
 │  ┌────────────────────────────────────┐  │  78
-│  │ (oeuf)  Bebe dans 42 min           │  │  carte de grossesse 386 × 96
-│  │         il naitra tout seul        │  │
-│  │         [==========--------]       │  │
-│  └────────────────────────────────────┘  │  174
-│  ┌────────────────────────────────────┐  │
 │  │           Faire un bebe            │  │  bouton 386 × 54
-│  └────────────────────────────────────┘  │  236
-│  ┌──────────────┐  ┌──────────────┐      │  244
-│  │ (rond) Nougat│  │ (oeuf) Grain │      │  vignettes 186 × 80
-│  └──────────────┘  └──────────────┘      │
-│  ┌──────────────┐  ┌──────────────┐      │
+│  └────────────────────────────────────┘  │  132
+│  ┌──────────────┐  ┌──────────────┐      │  140
+│  │ (oeuf) Nougat│  │ (rond) Grain │      │  vignettes 186 × 80
+│  │ ( ) piranha  │  │ (...) neutre │      │  caractère + barre de vie
+│  │ [====----]   │  │ [========]   │      │
+│  └──────────────┘  └──────────────┘      │  220
+│  ┌──────────────┐  ┌──────────────┐      │  228
 │  │ (carré) Bulle│  │(étoile) Kiki  │      │
+│  │ (*) terror.  │  │ (o) solaire  │      │
 │  └──────────────┘  └──────────────┘      │
 └──────────────────────────────────────────┘
 ```
+
+Pendant une grossesse, la **carte de grossesse** (386 × 96, à 78) remplace le
+bouton « Faire un bebe » et la grille descend à 182 : on ne peut pas relancer
+une grossesse. Le compteur reste `N / 10`.
 
 ### L'en-tête
 
@@ -136,7 +138,8 @@ Une seule ligne, qui résume l'état le plus vivant :
 Le bouton retour mérite son explication : il était auparavant un rond de 44 px
 posé à 8, 8, donc **collé au bord de la dalle**, où les premiers pixels ne
 répondent pas toujours au doigt. Il est maintenant à 22 px du bord, avec une
-cible de 62 × 62 : on le touche sans viser. C'est le bug n° 7.
+cible de 62 × 62 : on le touche sans viser. C'est le bug du bouton retour,
+raconté dans [les bugs](05-bugs.md).
 
 ### La carte de grossesse
 
@@ -172,18 +175,91 @@ Sinon, la page explique pourquoi, sans bouton :
 
 ### Les vignettes
 
-Deux colonnes, du plus ancien au plus récent :
+Deux colonnes, du plus ancien au plus récent. Chaque vignette est **une cible
+tactile** : on la touche pour ouvrir la fiche du bébé.
 
-- vignette de **186 × 80**, fond `#1E1230`, rayon 14 ;
-- **filet de couleur de 5 px** à gauche : la teinte se lit de loin ;
-- silhouette dessinée de 48 × 48 à 16, 18 ;
-- nom en 16 px de la couleur du bébé ;
-- `gen. 1` en 10 px discret ;
-- `vit avec toi` (vert) ou `vit ailleurs` (discret) : le bébé n'a **qu'un seul
-  gardien**, c'est ce qui donne un sens au vol de bébé.
+```
+┌──────────────────────────────┐  186 × 80, fond #1E1230, rayon 14
+│▌ (silhouette)  Nougat        │  filet de 5 px à gauche
+│▌   48 px       ( ) piranha   │  signe du caractère, 14 px
+│▌               gen. 1        │
+│▌               [======---]   │  barre de vie, 108 × 7
+└──────────────────────────────┘
+```
+
+| Élément | Position | Détail |
+|---|---|---|
+| filet de couleur | 0, 0 | 5 × 80, rayon 2, teinte du bébé |
+| silhouette | 14, 16 | 48 × 48, dessinée |
+| nom | 70, 8 | 16 px, couleur du bébé |
+| signe du caractère | 70, 30 | 14 × 14, couleur du caractère |
+| génération | 88, 31 | 10 px discret |
+| barre de vie | 70, 52 | 108 × 7, fond `#2A1A40` |
+
+La barre passe du **vert** au **jaune** (≤ 20 PV) puis au **rouge** (≤ 10 PV).
+Quand le pouvoir a déjà servi, le signe reste mais s'estompe à 40 % : on voit
+d'un coup d'œil qui peut encore agir.
 
 La grille défile verticalement si la collection dépasse l'écran (dix bébés =
 cinq rangées).
+
+### Les caractères
+
+Cinq caractères, tirés du génome à la conception, révélés à la naissance :
+
+| Caractère | Signe | Couleur | Pouvoir | Durée |
+|---|---|---|---|---|
+| **piranha** | mâchoire ouverte + œil | `#FF3B3B` | −3 PV par minute au premier bébé vivant | 30 min |
+| **neutre** | trois points | `#9AA0B5` | rien | instantané |
+| **terroriste** | cœur et quatre éclats | `#FF7A1A` | −80 % à tous les autres, et meurt | instantané |
+| **solaire** | disque et rayons | `#FFD24A` | rend 30 PV à toute la collection | instantané |
+| **aura** | deux anneaux | `#7CE7FF` | protège la collection | 30 min |
+
+Les signes sont **dessinés au trait** (ronds et carrés), jamais des images :
+quelques objets LVGL, zéro octet de flash.
+
+### La fiche d'un bébé
+
+Toucher une vignette ouvre la fiche, une surcouche de 340 × 392 :
+
+```
+┌──────────────────────────────┐
+│            Bebe              │  titre 20 px, couleur du bébé
+│      (le bébé, 150 px)       │  44
+│                              │
+│           Nougat             │  236, 26 px
+│      piranha - 18 / 30 PV    │  266, 12 px, couleur du caractère
+│   Tue un bebe toutes les     │  292, 12 px : ce que fait le pouvoir
+│   10 minutes, pendant une    │
+│   demi-heure.                │
+│   [ Activer ]  [ Fermer ]    │  326
+└──────────────────────────────┘
+```
+
+- **Activer** n'apparaît que si le pouvoir est encore disponible ; sinon la
+  fiche affiche « Son pouvoir a deja servi » et un seul bouton **Fermer**.
+- **Piranha** et **terroriste** ouvrent une confirmation :
+  « Ce bebe va attaquer la collection. Il n'y a pas de retour en arriere. » /
+  « Ce bebe va exploser, et mourir. Il n'y a pas de retour en arriere. »
+  avec **Confirmer** et **Annuler**.
+- Les trois autres partent au premier appui.
+
+### La carte de pouvoir
+
+Après l'action, la même carte affiche l'animation du pouvoir (150 × 150) et
+son bilan :
+
+| Caractère | Message |
+|---|---|
+| piranha | `Elle mord : -3 PV par minute, un bebe tous les dix minutes.` |
+| terroriste | `Boom ! -80 % a tous les autres, et elle a explose.` |
+| solaire | `Toute la collection revit : 30 PV partout.` |
+| aura | `L'aura protege la collection pendant 30 minutes.` |
+| neutre | `Il ne se passe rien. C'etait prevu.` |
+| bloqué par une aura | `Une aura a tout absorbe. Personne n'a ete touche.` |
+
+Puis **Fermer**. Pendant la piranha, un toast signale les morts
+(`2 bebe(s) n'ont pas survecu`).
 
 ### Les dix silhouettes
 
@@ -238,7 +314,10 @@ la naissance. Elle est posée sur un voile noir à 70 %.
 | sans réponse | `Mariage` / `Combat` | « Pas de reponse. L'autre montre n'a pas repondu. » | `Fermer` |
 | combat terminé | `Combat` | verdict `GAGNE` / `PERDU` / `EGALITE`, PV restants | `Fermer` |
 | divorce | `Divorce` | « Tu divorces. La memoire du couple est effacee. » | `Fermer` |
-| naissance | `Naissance !` | le bébé en grand (150 px), son nom, sa génération | `Fermer` |
+| fiche d'un bébé | `Bebe` | le bébé en grand, `piranha - 18 / 30 PV`, le pouvoir | `Activer` / `Fermer` (ou `Fermer` seul) |
+| confirmation | `Pouvoir` | le bébé, son caractère, « il n'y a pas de retour en arrière » | `Confirmer` / `Annuler` |
+| pouvoir joué | `Pouvoir` | l'animation (150 px) et le bilan | `Fermer` |
+| naissance | `Naissance !` | le bébé en grand (150 px), son nom, **son caractère et ses PV** | `Fermer` |
 
 **Règle absolue : « Fermer » est toujours présent**, des deux côtés, à toutes
 les étapes. Une carte ne doit jamais enfermer l'utilisateur, même si l'autre
@@ -252,6 +331,8 @@ montre ne répond pas.
 | renvoi d'une demande | **9 s** | la demande est renvoyée à l'identique |
 | attente totale côté demandeur | **30 s** | puis « Pas de reponse » |
 | grossesse | **1 h** | `TAMA_GESTATION_S = 3600` |
+| pouvoir (piranha, aura) | **30 min** | `TAMA_POWER_S = 1800` |
+| coup de la piranha | **60 s** | `TAMA_PIRANHA_PERIOD_S`, 3 PV par coup |
 | scan Bluetooth | **15 s** | arrêté à l'échéance, quelle que soit la page |
 
 ### La naissance
@@ -260,9 +341,10 @@ montre ne répond pas.
 montre vient d'être rallumée) :
 
 - titre de la couleur du bébé ;
-- le bébé **en grand**, 150 px, avec sa silhouette et sa teinte — c'est le seul
-  moment où on le voit à cette taille ;
+- le bébé **en grand**, 150 px, avec sa silhouette et sa teinte ;
 - son nom en 26 px, de sa couleur ;
+- **son caractère et ses points de vie** (`piranha - 30 / 30 PV`), en 12 px —
+  c'est là qu'il se révèle ;
 - `generation 1 - 10 / 10 bebes` ;
 - `Fermer`.
 
@@ -275,8 +357,9 @@ Puis un toast « Un bebe est ne ! » et la collection est à jour.
 - La recherche dure **15 s**, avec une liste qui se met à jour.
 - Chaque ligne montre le nom du compagnon annoncé et son identifiant court.
 - La liste n'est reconstruite **que lorsqu'un pair change**, et **jamais
-  pendant qu'un doigt est posé** : c'est la correction du bug n° 3 (la liste se
-  reconstruisait 2 à 3 fois par seconde et détruisait la ligne sous le doigt).
+  pendant qu'un doigt est posé** : c'est la correction de la **liste reconstruite
+  sous le doigt** (elle se reconstruisait 2 à 3 fois par seconde et détruisait la
+ligne qu'on visait).
 - Le choix d'un partenaire est **écrit tout de suite en mémoire** : il survit à
   l'extinction, même sans mariage.
 - La recherche repart **toute seule** à l'ouverture de l'application.
@@ -306,8 +389,12 @@ mise à jour, télémétrie optionnelle).
 - **Le divorce est immédiat et sans consentement.** C'est une décision de
   conception : il efface la mémoire des deux côtés, comme « Effacer la
   mémoire » du studio.
-- **Un bébé a un seul gardien.** « vit avec toi » ou « vit ailleurs » : le vol
-  de bébé a un sens parce qu'il n'y a qu'un propriétaire à la fois.
+- **Un pouvoir ne se recycle pas.** Le signe reste sur la vignette, estompé :
+  la collection raconte qui a déjà agi.
+- **Les attaques demandent confirmation.** Un doigt maladroit ne peut pas lancer
+  une piranha ou un terroriste par accident.
+- **Une aura protège vraiment.** Elle annule l'attaque *et* ne consume pas
+  l'attaquante : la piranha pourra repartir après les trente minutes.
 - **Rien n'est automatique sans accord.** Mariage et combat exigent
   l'acceptation de l'autre montre ; seul le divorce est un fait accompli.
 - **Tout est journalisé.** Chaque refus, chaque naissance, chaque compte à
