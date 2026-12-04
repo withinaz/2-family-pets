@@ -229,26 +229,58 @@ lit son caractère, ses points de vie, et un bouton **Activer**.
   reprendre.
 - **Le divorce efface tout** : bébés, grossesse, effets en cours.
 
-### Le pouvoir est rejoué, pas transmis
+### Le pouvoir traverse le BLE
 
-Un message `POWER` ne transporte que **l'identifiant du bébé** et **l'heure du
-déclenchement**. La montre qui le reçoit appelle la même fonction, avec cette
-heure-là : elle arrive au même résultat sans qu'on lui envoie les dégâts. Les
-dégâts sont calculés à partir de l'heure du déclenchement, jamais de l'heure
-courante — une horloge qui retarde de quelques secondes ne change rien. Un
-`POWER` reçu deux fois est reconnu et simplement acquitté.
+Un `POWER` ne transporte **aucun dégât** : il porte l'identifiant du bébé, son
+**génome**, son **caractère** et l'heure du déclenchement. La montre qui le
+reçoit compare le génome avant de toucher à quoi que ce soit.
 
-> **Limite assumée** : si l'autre montre est hors de portée au moment du
-> pouvoir, l'émetteur réessaie trois fois puis l'inscrit dans son journal ; les
-> deux collections divergent alors jusqu'au prochain pouvoir. Le protocole ne
-> rejoue pas l'histoire.
+- **Même bébé** (génome identique) : elle rejoue le pouvoir sur sa collection.
+  Elle utilise **sa** propre horloge — les deux montres ne se synchronisent
+  jamais —, donc l'effet démarre à quelques secondes près, jamais à quelques
+  minutes.
+- **Bébé inconnu** (génome différent, ou bébé épuisé) : elle affiche la **carte
+  miroir** — même animation, le nom du compagnon de l'autre montre, « Chez
+  Sushi, une aura se leve… » — et **ne touche à rien** : aucun PV, aucun effet,
+  aucune sauvegarde. Pas de compte à rebours non plus : les horloges ne sont pas
+  les mêmes, un chiffre serait faux.
+
+<div align="center">
+<img src="docs/img/ecran-miroir.png" alt="Carte miroir : le pouvoir de l'autre montre, sans effet chez soi" width="330">
+<img src="docs/img/ecran-pouvoir-duree.png" alt="Carte d'un pouvoir long avec son compte à rebours vivant" width="330">
+</div>
+
+Un `POWER` reçu deux fois est reconnu (`power_seq` + `power_last`) et simplement
+acquitté. L'acquittement exige de **refermer le lien** après l'envoi, comme pour
+le mariage : sans cela l'autre montre ne peut pas ouvrir le sien et l'`ACK`
+n'arrive jamais. Si le pair a quitté le cache, un balayage de 4 s précède le
+renvoi.
+
+### Trois bugs trouvés à deux montres
+
+La première version « marchait » sur une montre et mentait à deux :
+
+1. **Le récepteur rejouait sur un bébé qu'il n'avait pas.** Il recevait un
+   identifiant inconnu, ne trouvait rien, acquittait quand même — et n'affichait
+   rien.
+2. **Deux bébés différents portaient le même identifiant** sur les deux montres.
+   Une aura lancée s'appliquait alors en **terroriste** chez l'autre : le
+   récepteur appliquait *son* bébé.
+3. **Le terroriste disparaissait avant l'envoi.** Il meurt en explosant ; le
+   caractère était relu après le tir et valait zéro — le message partait sans
+   pouvoir identifiable.
+
+La correction tient en trois champs : le **génome** dans la trame, le
+**caractère figé avant le tir**, et la **carte miroir** quand le génome ne
+correspond pas.
 
 ### Cinq animations, zéro image
 
 Chaque pouvoir a sa **petite animation dessinée** : la mâchoire qui se referme,
 les trois « z » du neutre, l'explosion, le soleil, les anneaux de l'aura.
 Quelques objets LVGL, aucun octet de flash — la même logique que les silhouettes
-et les visages.
+et les visages. Elles **tournent en boucle** tant que la carte est ouverte, et
+un **compte à rebours vivant** suit l'aura et la piranha.
 
 ---
 
@@ -355,10 +387,11 @@ réassemblage, pas d'état partagé.
 Quatorze types de messages : `HELLO`, `MARRY_REQ/ACK`, `FIGHT_REQ/ACK`,
 `DIVORCE/ACK`, `BABY_REQ/ACK`, `STEAL/ACK`, `STATE`, `POWER/ACK`.
 
-Un `POWER` transporte l'identifiant du bébé, l'heure du déclenchement et le
-caractère — **pas les dégâts**. La montre qui le reçoit rejoue le même pouvoir à
-la même heure et arrive au même état. Un pouvoir reçu deux fois est reconnu
-(`power_seq` + `power_last`) et simplement acquitté.
+Un `POWER` transporte l'identifiant du bébé, son **génome**, son caractère et
+l'heure du déclenchement — **pas les dégâts**. La montre qui le reçoit compare le
+génome : même bébé, elle rejoue le pouvoir sur sa collection ; bébé inconnu,
+elle affiche la **carte miroir** sans rien appliquer. Un pouvoir reçu deux fois
+est reconnu (`power_seq` + `power_last`) et simplement acquitté.
 
 **Le déterminisme est une décision de conception, pas un détail.** Les deux
 montres doivent trouver le même vainqueur et le même bébé. Elles partagent une
@@ -401,7 +434,7 @@ champs à venir.
 | Ressource | Valeur |
 |---|---|
 | Partition application | 14 Mo (`0xE00000`) |
-| Binaire compilé | **6 557 056 octets** (~6,25 Mo) |
+| Binaire compilé | **6 559 984 octets** (~6,25 Mo) |
 | Marge libre | **~55 %** |
 | Une image d'animation | 190 × 190 RGB565, 60 ms/image, **72 Ko** |
 | Collection de dix bébés | **≈ 500 octets** (dessinés, pas imageés) |
@@ -445,7 +478,7 @@ campagnes se font par captures série — voir [la fabrication](docs/04-fabricat
 
 ## Les bugs, et ce qu'ils ont appris
 
-Un prototype se juge autant à ce qui a cassé qu'à ce qui marche. Voici les neuf
+Un prototype se juge autant à ce qui a cassé qu'à ce qui marche. Voici les dix
 bugs qui ont le plus appris au projet ; le détail complet (symptôme, mesure,
 cause, correctif, preuve) est dans **[docs/05-bugs.md](docs/05-bugs.md)**.
 
@@ -460,6 +493,7 @@ cause, correctif, preuve) est dans **[docs/05-bugs.md](docs/05-bugs.md)**.
 | 7 | Le compte à rebours n'apparaissait que sur une montre | la montre qui reçoit répondait **avant** de mettre son écran à jour, et la carte n'était pas reconstruite | ordre état → écran → réponse, page qui se répare toute seule, nonce de réponse déterministe |
 | 8 | Le bouton retour de la page « Bebes » ne répondait pas | cible de 44 px collée à 8 px du bord de la dalle | cible de 62 × 62, rond à 22 px du bord |
 | 9 | Coutures en rayons, goutte bancale, joues invisibles | triangles non jointifs, demi-courbe échantillonnée, joue rose sur bébé rose | triangles gonflés de 2,5 px, tour complet de la courbe, joues en blanc translucide |
+| 10 | Le pouvoir de l'autre montre s'appliquait chez soi | même identifiant pour deux bébés différents ; le récepteur rejouait sur sa collection | génome dans la trame, caractère figé avant le tir, carte miroir |
 
 > **La leçon commune** : presque tous ces bugs venaient d'une **hypothèse sur
 > l'ordre des choses** — l'ordre des tâches, l'ordre des écritures, l'ordre des
@@ -493,6 +527,8 @@ TAMA: demarrage precedent : allumage (1)
 TAMA: 1 couple(s), partenaire retenu 191F4E80 «Sushi»
 TAMA: collection : 2 / 10 bebe(s)
 TAMA: effet en cours : piranha, 1720 s restantes
+TAMA: pouvoir recu de 191F4E80 : piranha, 1 mort(s), applique
+TAMA: pouvoir de l'autre montre : aura chez Maki (nonce 1764870000, bebe 3F2A9C11 pas a nous)
 TAMA: compte a rebours : Bebe dans 42 min (2454 s)
 TAMA/BLE: advertising
 ```
@@ -503,7 +539,7 @@ disent l'état, l'effet en cours et le compte à rebours.
 | Preuve | Valeur |
 |---|---|
 | Compilation | ESP-IDF 5.5.1, LVGL 9.3, `-Og` (jamais `-O2` sur le `main`) |
-| Binaire | 6 557 056 octets, partition de 14 Mo, ~55 % libres |
+| Binaire | 6 559 984 octets, partition de 14 Mo, ~55 % libres |
 | Tests du cœur | **1 576 vérifications, 0 échec**, exécutées sur la montre |
 | Sauvegarde | v5, relecture v2, v3 et v4 vérifiée sur cible |
 | Bluetooth | service privé, MTU 247, 72 octets par message, 2 liens |
@@ -551,6 +587,7 @@ l'autre en texte.
 - [x] Bluetooth : découverte, mariage, combat, divorce, bébé, vol
 - [x] Collection de dix bébés, dix silhouettes, dix teintes, grossesse d'une heure
 - [x] **Caractères, 30 points de vie et cinq pouvoirs** (v0.17), un seul usage
+- [x] **Pouvoirs entre deux montres** (v0.18) : carte miroir, ACK, trois bugs corrigés
 - [x] Persistance v5, migrations v1 → v5, divorce qui efface tout
 - [x] Studio de personnalisation et atelier de compilation
 - [x] 1 576 vérifications automatiques, exécutées sur la montre
@@ -646,7 +683,8 @@ décrites dans **[docs/07-versionner.md](docs/07-versionner.md)**.
 
 | Version | Date | Jalon |
 |---|---|---|
-| **v0.17** | 2026-12-04 | caractères, points de vie et pouvoirs des bébés |
+| **v0.18** | 2026-12-04 | pouvoirs entre deux montres, carte miroir |
+| v0.17 | 2026-12-04 | caractères, points de vie et pouvoirs des bébés |
 | v0.16 | 2026-12-02 | dix silhouettes de bébés, sauvegarde v4 |
 | v0.15 | 2026-12-02 | compte à rebours des deux côtés, bouton retour |
 | v0.14 | 2026-12-02 | collection de dix bébés, grossesse d'une heure |

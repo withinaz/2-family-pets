@@ -39,7 +39,7 @@ divorce) ont été ajoutées : chaque scène coûte 190 × 190 × 2 octets × 24
 au maximum, soit **72 Ko par image**, et un firmware avec sept applications de
 base plus le compagnon dépasse vite 6 Mo.
 
-Mesure du binaire : **6 557 056 octets**, soit **~55 % de marge** sur la
+Mesure du binaire : **6 559 984 octets**, soit **~55 % de marge** sur la
 partition.
 
 ### Pourquoi des images RGB565 et pas des GIF
@@ -235,13 +235,26 @@ graines **dans les deux sens**. Le même principe s'applique aux bébés
 
 ### Un pouvoir se rejoue, il ne se transmet pas
 
-Un `POWER` ne contient **aucun dégât** : seulement l'identifiant du bébé,
-l'heure du déclenchement (`nonce`) et le caractère (`flags`). Le destinataire
-appelle `tama_power_fire()` avec cette heure-là ; comme la fonction ne dépend
-que de la collection et de l'heure, il arrive au même état. Un `POWER` reçu deux
-fois est reconnu par `power_seq` + `power_last` et simplement acquitté.
+Un `POWER` ne contient **aucun dégât** : l'identifiant du bébé, son **génome**
+(`genome[8]`), le **caractère** (`flags`) et l'heure du déclenchement (`nonce`).
+Le destinataire compare le génome avant de toucher à sa collection :
 
-Trois garde-fous :
+- **même génome** : il appelle `tama_power_fire()` sur son propre bébé. Il utilise
+  **sa** propre horloge, pas celle de l'émetteur : les deux montres ne se
+  synchronisent jamais, et forcer l'heure d'en face donnerait des effets absurdes
+  si elle retarde. L'écart de départ se compte en secondes ;
+- **génome différent** (ce n'est pas le même bébé) ou **bébé épuisé** : il
+  affiche la **carte miroir** — même animation, nom du compagnon d'en face, et
+  **rien n'est appliqué** : aucun PV, aucun effet, aucune sauvegarde. Pas de
+  compte à rebours non plus : sans effet local à suivre, un chiffre serait faux ;
+- le `nonce` sert à l'**idempotence** (`power_seq` + `power_last`) et à
+  l'acquittement, pas à recalculer les dégâts chez l'autre.
+
+L'`ACK` exige de **refermer le lien** après l'envoi, comme pour le mariage :
+sans cela, l'autre montre ne peut pas ouvrir le sien et l'acquittement n'arrive
+jamais. Si le pair a quitté le cache, un **balayage de 4 s** précède le renvoi.
+
+Trois garde-fous, côté calcul :
 
 - **l'aura ne consume pas la piranha** : `tama_power_fire()` rend `-1` sans
   écrire `used`, donc elle pourra repartir ;

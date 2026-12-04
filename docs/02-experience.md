@@ -196,6 +196,12 @@ tactile** : on la touche pour ouvrir la fiche du bébé.
 | génération | 88, 31 | 10 px discret |
 | barre de vie | 70, 52 | 108 × 7, fond `#2A1A40` |
 
+Chaque vignette **respire** : une très légère variation d'échelle (1,00 ↔ 1,04),
+décalée d'une vignette à l'autre, pour que la collection ne soit jamais figée.
+Pendant une action, l'aura fait battre un halo autour de chaque bébé, la piranha
+fait trembler sa victime (contour clignotant pour son auteure), et les pouvoirs
+instantanés font passer une onde sur la collection.
+
 La barre passe du **vert** au **jaune** (≤ 20 PV) puis au **rouge** (≤ 10 PV).
 Quand le pouvoir a déjà servi, le signe reste mais s'estompe à 40 % : on voit
 d'un coup d'œil qui peut encore agir.
@@ -258,8 +264,27 @@ son bilan :
 | neutre | `Il ne se passe rien. C'etait prevu.` |
 | bloqué par une aura | `Une aura a tout absorbe. Personne n'a ete touche.` |
 
+Pour l'**aura** et la **piranha**, un **compte à rebours vivant** s'affiche sous
+le message, en 12 px de la couleur du caractère : `piranha - 17 min 32 s`, puis
+`piranha - termine`. L'animation, elle, **tourne en boucle** tant que la carte
+est ouverte (mâchoire, anneaux, explosion, soleil, « z »).
+
 Puis **Fermer**. Pendant la piranha, un toast signale les morts
 (`2 bebe(s) n'ont pas survecu`).
+
+### Le pouvoir de l'autre montre
+
+Quand l'autre montre déclenche un pouvoir, deux cas :
+
+- **le bébé est le nôtre** (même génome, bébé partagé) : le pouvoir est rejoué
+  sur notre collection, avec notre horloge ;
+- **ce n'est pas le nôtre** (ou il est épuisé) : on affiche la **carte miroir**,
+  même animation, **le nom du compagnon d'en face en grand**, et le message
+  « Chez Sushi, une aura se leve : sa collection est protegee 30 minutes. »
+  Rien n'est appliqué : aucun PV, aucun effet, aucune sauvegarde.
+
+La carte miroir n'a **pas de compte à rebours** : les deux horloges ne sont pas
+synchronisées et il n'y a aucun effet local à suivre.
 
 ### Les dix silhouettes
 
@@ -316,7 +341,8 @@ la naissance. Elle est posée sur un voile noir à 70 %.
 | divorce | `Divorce` | « Tu divorces. La memoire du couple est effacee. » | `Fermer` |
 | fiche d'un bébé | `Bebe` | le bébé en grand, `piranha - 18 / 30 PV`, le pouvoir | `Activer` / `Fermer` (ou `Fermer` seul) |
 | confirmation | `Pouvoir` | le bébé, son caractère, « il n'y a pas de retour en arrière » | `Confirmer` / `Annuler` |
-| pouvoir joué | `Pouvoir` | l'animation (150 px) et le bilan | `Fermer` |
+| pouvoir joué | `Pouvoir` | l'animation (150 px), le bilan, le compte à rebours si long | `Fermer` |
+| pouvoir de l'autre montre | `Pouvoir` | même animation, le nom du compagnon, « Chez X… » ; rien n'est appliqué | `Fermer` |
 | naissance | `Naissance !` | le bébé en grand (150 px), son nom, **son caractère et ses PV** | `Fermer` |
 
 **Règle absolue : « Fermer » est toujours présent**, des deux côtés, à toutes
