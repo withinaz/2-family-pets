@@ -8,8 +8,8 @@ la convention et la routine de mise à jour.
 
 ## 1. Le principe
 
-- La version du dépôt suit la version du firmware : **v0.17** du firmware =
-  tag `v0.17.0` du dépôt.
+- La version du dépôt suit la version du firmware : **v0.18** du firmware =
+  tag `v0.18.0` du dépôt.
 - Une mise à jour = **un commit + un tag + un push**. Jamais de commit sans
   documentation à jour.
 - Les images sont **régénérées** quand l'interface change, jamais retouchées à
@@ -43,12 +43,12 @@ humaine.
 
 | Changement | Version | Exemple |
 |---|---|---|
-| correction de bug sans changement visible | `PATCH` | v0.17.1 |
-| fonctionnalité, écran, action | `MINOR` | v0.17.0 |
+| correction de bug sans changement visible | `PATCH` | v0.18.1 |
+| fonctionnalité, écran, action | `MINOR` | v0.18.0 |
 | rupture de format de sauvegarde ou de protocole | `MAJOR` (ou `MINOR` tant que le prototype n'est pas stable) | v1.0.0 |
 
 Tant que le projet est un prototype, la version mineure porte les jalons
-(v0.14, v0.15, v0.16, v0.17…). Le passage en **v1.0** marquera la première version
+(v0.14, v0.15, v0.16, v0.17, v0.18…). Le passage en **v1.0** marquera la première version
 considérée comme stable pour la production.
 
 ---
@@ -60,13 +60,13 @@ un changement de format, une refonte d'écran — se fait sur une branche dédi�
 puis se fusionne :
 
 ```powershell
-git switch -c v0.17-personnalites
+git switch -c v0.18-ble-pouvoirs
 # ... commits ...
-git push -u origin v0.17-personnalites
+git push -u origin v0.18-ble-pouvoirs
 
 git switch main
-git merge --no-ff v0.17-personnalites -m "Fusionne v0.17 — personnalités"
-git tag -a v0.17.0 -m "v0.17 — les bébés ont un caractère"
+git merge --no-ff v0.18-ble-pouvoirs -m "Fusionne v0.18 — pouvoirs BLE"
+git tag -a v0.18.0 -m "v0.18 — les pouvoirs traversent le BLE"
 git push origin main --tags
 ```
 
@@ -90,14 +90,13 @@ oui, la branche est créée et nommée `vX.Y-sujet` ; sinon, le commit va sur
 Format court, en français, à l'impératif :
 
 ```
-v0.17 — les bébés ont un caractère
+v0.18 — les pouvoirs traversent le BLE
 
-- cinq caractères (piranha, neutre, terroriste, solaire, aura), 30 PV,
-  un pouvoir à usage unique
-- fiche au doigt, confirmation pour les attaques, cinq animations dessinées
-- sauvegarde v5 (`perso`, `hp`, `used`, effet en cours), migration v4
-- pouvoir rejoué par le BLE à l'heure du déclenchement, idempotent
-- 1 576 vérifications, 0 échec
+- génome et caractère dans la trame ; rejeu sur le bon bébé
+- carte miroir quand le bébé n'est pas le nôtre, sans rien appliquer
+- acquittement réparé (lien refermé), balayage de 4 s
+- vignettes qui respirent, halos et ondes, compte à rebours vivant
+- trois bugs de la mise à deux montres corrigés
 - documentation et maquettes à jour
 ```
 
@@ -108,7 +107,7 @@ Le corps liste **ce qui change pour le lecteur**, pas les fichiers touchés.
 ## 6. Les tags
 
 ```powershell
-git tag -a v0.17.0 -m "v0.17 — les bébés ont un caractère"
+git tag -a v0.18.0 -m "v0.18 — les pouvoirs traversent le BLE"
 git push origin main --tags
 ```
 

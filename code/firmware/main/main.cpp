@@ -581,7 +581,9 @@ static void powersnap_task(void *arg)
     /* La fiche : silhouette, nom, caractere, points de vie. */
     PW_WAIT_MS(18000);
     bsp_display_lock(0);
+#ifndef XZ_POWERSNAP_FAST
     snap_crop("P1", 35, 40, 340, 330);
+#endif
     lv_obj_t *act = babysnap_text(lv_scr_act(), "Activer");
     if (act != nullptr) {
         lv_obj_send_event(act, LV_EVENT_CLICKED, nullptr);
@@ -589,6 +591,14 @@ static void powersnap_task(void *arg)
         ESP_LOGE("AUTOTEST", "pouvoirs : « Activer » introuvable");
     }
     bsp_display_unlock();
+
+#ifdef XZ_POWERSNAP_FAST
+    /* Version courte : pas de capture du tout, juste le declenchement et le
+       temps de laisser l'echange BLE se faire. */
+    PW_WAIT_MS(45000);
+    ESP_LOGI("AUTOTEST", "banc pouvoirs (court) : termine");
+    vTaskDelete(nullptr);
+#endif
 
     /* Juste apres le declenchement : l'animation bat encore. */
     vTaskDelay(pdMS_TO_TICKS(320));

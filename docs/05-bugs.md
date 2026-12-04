@@ -462,6 +462,61 @@ une horloge qui saute peut vider la collection d'un coup.
 
 ---
 
+## 18. Le pouvoir qui s'appliquait au mauvais bébé (v0.18)
+
+Trois bugs pour le prix d'un, trouvés en mettant **deux** montres en face pour
+la première fois. Sur une seule montre, tout semblait marcher.
+
+**Symptôme 1 — l'autre montre acquitte, mais rien ne s'affiche.** On lance une
+piranha ; le journal de l'émetteur dit `pouvoir : l'autre montre a suivi`, et
+chez l'autre, rien : pas de carte, pas de dégâts.
+
+**Cause.** Le récepteur appelait `tama_power_fire()` avec l'identifiant du bébé
+de l'**émetteur**. Ce bébé n'existe pas dans sa collection : la fonction rendait
+`0`, et le code acquittait quand même. Un acquittement ne prouvait donc rien.
+
+**Symptôme 2 — une aura devient un terroriste.** L'émetteur lance une aura ;
+l'autre montre joue une **explosion** orange et parle de terroriste.
+
+**Cause.** Les identifiants de bébés sont des nombres de 32 bits ; deux bébés
+différents, nés sur deux montres, peuvent porter **le même numéro**. Le
+récepteur cherchait « son » bébé par identifiant, le trouvait, et appliquait le
+caractère de *son* bébé — ici un terroriste — au lieu de celui annoncé.
+
+**Symptôme 3 — le message part sans caractère.** Le terroriste explose, meurt,
+et la carte de l'autre montre ne sait plus quel pouvoir représenter.
+
+**Cause.** `fire_power()` lisait le nom et le caractère **après**
+`tama_power_fire()`. Or le terroriste se retire de la collection en explosant :
+la lecture suivante trouvait un emplacement vide, donc `perso = 0`.
+
+**Correctif.** Trois champs, dans cet ordre :
+
+1. le **génome** du bébé part dans la trame (`genome[8]`), avec le caractère
+   **figé avant le tir** ;
+2. à la réception, on compare le génome : même bébé → on rejoue ; bébé inconnu
+   ou épuisé → **carte miroir**, même animation, nom du compagnon, **aucun état
+   touché**, aucune sauvegarde, mais un `ACK` quand même ;
+3. l'acquittement exige de **refermer le lien** après l'envoi, comme pour le
+   mariage ; sinon l'autre montre ne peut pas ouvrir le sien. Délais de 6 s puis
+   12 s, et **balayage de 4 s** si le pair a quitté le cache.
+
+**Preuve, sur les deux montres** :
+
+```
+pouvoir recu de 191F4E80 : piranha, 1 mort(s), applique
+pouvoir de l'autre montre : aura chez Maki (nonce 1764870000, bebe 3F2A9C11 pas a nous), affiche sans y toucher
+```
+
+La première ligne est le bébé partagé (rejoué) ; les deux suivantes sont des
+cartes miroir : l'état des deux collections reste intact.
+
+> **La leçon** : un acquittement doit dire *ce qui a été fait*, pas seulement
+> *que le message est arrivé*. Et un identifiant n'est pas une identité — le
+> génome, lui, en est une.
+
+---
+
 ## Ce que ces bugs disent du projet
 
 1. **Les bugs d'ordre** sont les plus coûteux : ordre des tâches, ordre des

@@ -634,6 +634,34 @@ static void fx_anim_size(void *var, int32_t v)
     lv_obj_set_size((lv_obj_t *)var, v, v);
 }
 
+static void fx_anim_x(void *var, int32_t v)
+{
+    lv_obj_set_x((lv_obj_t *)var, v);
+}
+
+static void fx_anim_border(void *var, int32_t v)
+{
+    lv_obj_set_style_border_opa((lv_obj_t *)var, (lv_opa_t)v, 0);
+}
+
+/* Une pulsation sans fin : la valeur va de `from` a `to` et revient, en
+   boucle. Sert a faire respirer une vignette. */
+static void pulse_forever(lv_obj_t *o, lv_anim_exec_xcb_t cb, int from, int to,
+                          uint32_t ms, uint32_t delay)
+{
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, o);
+    lv_anim_set_exec_cb(&a, cb);
+    lv_anim_set_values(&a, from, to);
+    lv_anim_set_duration(&a, ms);
+    lv_anim_set_playback_duration(&a, ms);
+    lv_anim_set_delay(&a, delay);
+    lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+    lv_anim_set_path_cb(&a, lv_anim_path_ease_in_out);
+    lv_anim_start(&a);
+}
+
 /* Ouverture de la machoire haute : 180..360 se resserre quand v grandit. */
 static void fx_jaw_up(void *var, int32_t v)
 {
@@ -1298,11 +1326,24 @@ void AppTamagoshi::show_overlay(int mode, const char *msg, int result)
         count = 0;
         yes = "Fermer";
         break;
+    case OV_POWER_MIRROR:
+        /* Le pouvoir de l'autre montre : meme animation, meme carte, et le
+           nom de son compagnon en grand. Rien n'est applique ici. */
+        titre = "Pouvoir";
+        accent = tama_perso_rgb(_power_kind);
+        frames = nullptr;
+        count = 0;
+        yes = "Fermer";
+        big = (_far_name[0] != '\0') ? _far_name : nullptr;
+        big_col = accent;
+        break;
     }
 
     _ov_frames = frames;
     _ov_count = (frames != nullptr) ? count : 0;
-    _fx_kind = (mode == OV_POWER_RUN) ? (int)perso_of(&_st, _sel_baby) : 0;
+    _fx_kind = (mode == OV_POWER_RUN) ? (int)perso_of(&_st, _sel_baby)
+               : (mode == OV_POWER_MIRROR) ? (int)_power_kind
+                                           : 0;
 
     if (_ov_title != nullptr) {
         lv_label_set_text(_ov_title, titre);
@@ -1322,7 +1363,7 @@ void AppTamagoshi::show_overlay(int mode, const char *msg, int result)
         }
     }
     if (_fx != nullptr) {
-        if (mode == OV_POWER_RUN) {
+        if (mode == OV_POWER_RUN || mode == OV_POWER_MIRROR) {
             fx_play(_fx_kind, accent);
         } else {
             fx_stop();
@@ -1528,7 +1569,8 @@ void AppTamagoshi::on_overlay_yes(lv_event_t *e)
         self->show_page(PAGE_HOME);
         return;
     }
-    if (mode == OV_POWER_RUN || mode == OV_BABY_CARD) {
+    if (mode == OV_POWER_RUN || mode == OV_POWER_MIRROR ||
+        mode == OV_BABY_CARD) {
         /* On referme sans quitter la collection : c'est la qu'on veut rester
            pour voir qui est encore la. */
         self->fx_stop();
@@ -1607,6 +1649,7 @@ static void fx_ring(lv_obj_t *parent, uint32_t col, int w, int delay,
     lv_anim_set_values(&a, from, to);
     lv_anim_set_duration(&a, (uint32_t)dur);
     lv_anim_set_delay(&a, (uint32_t)delay);
+    lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
     lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
     lv_anim_start(&a);
 
@@ -1616,6 +1659,7 @@ static void fx_ring(lv_obj_t *parent, uint32_t col, int w, int delay,
     lv_anim_set_values(&a, LV_OPA_COVER, LV_OPA_TRANSP);
     lv_anim_set_duration(&a, (uint32_t)dur);
     lv_anim_set_delay(&a, (uint32_t)delay);
+    lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
     lv_anim_start(&a);
 }
 
@@ -1631,6 +1675,7 @@ static void fx_spark(lv_obj_t *parent, uint32_t col, int x, int y, int d,
     lv_anim_set_values(&a, y, y + dy);
     lv_anim_set_duration(&a, (uint32_t)dur);
     lv_anim_set_delay(&a, (uint32_t)delay);
+    lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
     lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
     lv_anim_start(&a);
 
@@ -1640,6 +1685,7 @@ static void fx_spark(lv_obj_t *parent, uint32_t col, int x, int y, int d,
     lv_anim_set_values(&a, LV_OPA_COVER, LV_OPA_TRANSP);
     lv_anim_set_duration(&a, (uint32_t)dur);
     lv_anim_set_delay(&a, (uint32_t)delay);
+    lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
     lv_anim_start(&a);
 }
 
@@ -1687,7 +1733,7 @@ void AppTamagoshi::fx_play(int kind, uint32_t color)
         lv_anim_set_values(&a, 0, 38);
         lv_anim_set_duration(&a, 150);
         lv_anim_set_playback_duration(&a, 150);
-        lv_anim_set_repeat_count(&a, 3);
+        lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
         lv_anim_start(&a);
 
         lv_anim_init(&a);
@@ -1696,7 +1742,7 @@ void AppTamagoshi::fx_play(int kind, uint32_t color)
         lv_anim_set_values(&a, 0, 38);
         lv_anim_set_duration(&a, 150);
         lv_anim_set_playback_duration(&a, 150);
-        lv_anim_set_repeat_count(&a, 3);
+        lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
         lv_anim_start(&a);
 
         /* Trois gouttes qui tombent du coin de la machoire. */
@@ -1725,6 +1771,7 @@ void AppTamagoshi::fx_play(int kind, uint32_t color)
             lv_anim_set_values(&a, k_zy[i], k_zy[i] - 46);
             lv_anim_set_duration(&a, 900);
             lv_anim_set_delay(&a, (uint32_t)(i * 160));
+            lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
             lv_anim_start(&a);
 
             lv_anim_init(&a);
@@ -1733,6 +1780,7 @@ void AppTamagoshi::fx_play(int kind, uint32_t color)
             lv_anim_set_values(&a, LV_OPA_COVER, LV_OPA_TRANSP);
             lv_anim_set_duration(&a, 150);
             lv_anim_set_delay(&a, (uint32_t)(i * 160 + 520));
+            lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
             lv_anim_start(&a);
             (void)k_zd;
         }
@@ -1751,6 +1799,8 @@ void AppTamagoshi::fx_play(int kind, uint32_t color)
         lv_anim_set_exec_cb(&a, fx_anim_opa);
         lv_anim_set_values(&a, LV_OPA_COVER, LV_OPA_TRANSP);
         lv_anim_set_duration(&a, 420);
+        lv_anim_set_playback_duration(&a, 80);
+        lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
         lv_anim_start(&a);
         for (int i = 0; i < 6; i++) {
             const int ang = i * 60;
@@ -1771,7 +1821,7 @@ void AppTamagoshi::fx_play(int kind, uint32_t color)
         lv_anim_set_values(&a, 256, 420);
         lv_anim_set_duration(&a, 420);
         lv_anim_set_playback_duration(&a, 420);
-        lv_anim_set_repeat_count(&a, 2);
+        lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
         lv_anim_start(&a);
         for (int i = 0; i < 6; i++) {
             const int x = 26 + i * 20;
@@ -1798,6 +1848,79 @@ void AppTamagoshi::fx_stop(void)
     lv_obj_clean(_fx);
     lv_obj_add_flag(_fx, LV_OBJ_FLAG_HIDDEN);
     _fx_kind = 0;
+}
+
+void AppTamagoshi::decorate_cell(lv_obj_t *cell, lv_obj_t *face, int index)
+{
+    if (cell == nullptr || face == nullptr || index < 0 ||
+        index >= (int)_st.baby_count) {
+        return;
+    }
+    const tama_baby_t *b = &_st.babies[index];
+
+    /* Tout le monde respire : deux pixels de rayon, tres lentement, et avec
+       un decalage par vignette pour que la collection ne batte pas en choeur.
+       C'est ce qui fait vivre la page quand rien ne se passe. */
+    pulse_forever(face, fx_anim_scale, 252, 268, 2400,
+                  (uint32_t)index * 210u);
+
+    const bool shield = (_st.eff.kind == TAMA_PERSO_AURA);
+    const bool bite = (_st.eff.kind == TAMA_PERSO_PIRANHA);
+
+    uint32_t victim = 0;
+    if (bite) {
+        for (int i = 0; i < (int)_st.baby_count; i++) {
+            if (_st.babies[i].id != _st.eff.author && _st.babies[i].hp > 0) {
+                victim = _st.babies[i].id;
+                break;
+            }
+        }
+    }
+
+    if (shield) {
+        /* L'aura : un halo qui bat autour de chaque vignette. */
+        lv_obj_set_style_border_width(cell, 2, 0);
+        lv_obj_set_style_border_color(
+            cell, lv_color_hex(tama_perso_rgb(TAMA_PERSO_AURA)), 0);
+        pulse_forever(cell, fx_anim_border, 60, 235, 900, 0);
+    } else if (bite && b->id == victim) {
+        /* La victime tremble tant que la piranha s'acharne. */
+        const int x = (int)lv_obj_get_x(cell);
+        lv_anim_t a;
+        lv_anim_init(&a);
+        lv_anim_set_var(&a, cell);
+        lv_anim_set_exec_cb(&a, fx_anim_x);
+        lv_anim_set_values(&a, x - 3, x + 3);
+        lv_anim_set_duration(&a, 70);
+        lv_anim_set_playback_duration(&a, 70);
+        lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+        lv_anim_set_path_cb(&a, lv_anim_path_linear);
+        lv_anim_start(&a);
+    } else if (bite && b->id == _st.eff.author) {
+        /* La piranha, elle, a le contour qui clignote : on sait qui mord. */
+        lv_obj_set_style_border_width(cell, 2, 0);
+        lv_obj_set_style_border_color(
+            cell, lv_color_hex(tama_perso_rgb(TAMA_PERSO_PIRANHA)), 0);
+        pulse_forever(cell, fx_anim_border, 40, 240, 320, 0);
+    }
+
+    /* Un pouvoir instantane (explosion, soin, rien) : une onde traverse la
+       collection, une vignette apres l'autre. */
+    if (_wave) {
+        lv_obj_set_style_border_width(cell, 2, 0);
+        lv_obj_set_style_border_color(
+            cell, lv_color_hex(tama_perso_rgb(_power_kind)), 0);
+        lv_anim_t a;
+        lv_anim_init(&a);
+        lv_anim_set_var(&a, cell);
+        lv_anim_set_exec_cb(&a, fx_anim_border);
+        lv_anim_set_values(&a, 0, 255);
+        lv_anim_set_duration(&a, 170);
+        lv_anim_set_playback_duration(&a, 320);
+        lv_anim_set_delay(&a, (uint32_t)index * 90u);
+        lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+        lv_anim_start(&a);
+    }
 }
 
 void AppTamagoshi::show_baby_card(uint32_t baby_id)
@@ -1844,10 +1967,61 @@ void AppTamagoshi::show_power_result(uint32_t baby_id, const tama_power_t *r)
     show_overlay(OV_POWER_RUN, msg, 0);
 }
 
+void AppTamagoshi::show_power_mirror(int kind, uint32_t at)
+{
+    /* Le pouvoir d'un bebe de l'autre montre. Ses bebes ne sont pas dans
+       notre collection : on ne peut pas le rejouer, alors on le montre.
+       Meme carte, meme animation, et l'heure du tir pour le compte a
+       rebours — aucun PV ni effet touches ici. */
+    _power_kind = (uint8_t)kind;
+    _far_at = at;
+    char msg[128];
+    switch (kind) {
+    case TAMA_PERSO_PIRANHA:
+        snprintf(msg, sizeof(msg),
+                 "Chez %s, une piranha mord :\nsa collection y passe, un bebe "
+                 "a la fois.",
+                 _far_name);
+        break;
+    case TAMA_PERSO_TERRO:
+        snprintf(msg, sizeof(msg),
+                 "Chez %s, un terroriste explose :\ntoute sa collection encaisse.",
+                 _far_name);
+        break;
+    case TAMA_PERSO_SOLAIRE:
+        snprintf(msg, sizeof(msg), "Chez %s, le soleil revient :\ntoute sa "
+                                   "collection repart a 30 PV.",
+                 _far_name);
+        break;
+    case TAMA_PERSO_AURA:
+        snprintf(msg, sizeof(msg), "Chez %s, une aura se leve :\nsa collection "
+                                   "est protegee 30 minutes.",
+                 _far_name);
+        break;
+    default:
+        snprintf(msg, sizeof(msg), "Chez %s, il ne se passe rien.\nIl l'a fait "
+                                   "expres.",
+                 _far_name);
+        break;
+    }
+    show_overlay(OV_POWER_MIRROR, msg, 0);
+}
+
 void AppTamagoshi::fire_power(uint32_t baby_id)
 {
     const uint32_t at = (uint32_t)time(nullptr);
     _power_kind = perso_of(&_st, baby_id);
+    /* Le nom et le genome avant le tir : le terroriste disparait en
+       explosant. */
+    char who[TAMA_NAME_LEN] = {0};
+    memset(_power_genome, 0, sizeof(_power_genome));
+    {
+        const int idx = tama_baby_find(&_st, baby_id);
+        if (idx >= 0) {
+            snprintf(who, sizeof(who), "%s", _st.babies[idx].name);
+            memcpy(_power_genome, _st.babies[idx].genome, TAMA_GENOME_LEN);
+        }
+    }
     tama_power_t r;
     const int rc = tama_power_fire(&_st, baby_id, at, &r);
     if (rc < 0) {
@@ -1863,6 +2037,14 @@ void AppTamagoshi::fire_power(uint32_t baby_id)
     _st.power_last = baby_id;
     tama_store_save(&_st);
     show_power_result(baby_id, &r);
+    ESP_LOGI(TAG, "pouvoir parti : %s (%s), %u mort(s), %s",
+             tama_perso_name(r.kind), who, (unsigned)r.deaths,
+             r.blocked ? "bloque" : "applique");
+
+    /* Les pouvoirs instantanes font passer une onde sur la collection ; les
+       deux longs (piranha, aura) ont leur propre halo, qui dure. */
+    _wave = (r.kind == TAMA_PERSO_TERRO || r.kind == TAMA_PERSO_SOLAIRE ||
+             r.kind == TAMA_PERSO_NEUTRE);
 
     /* L'autre montre rejoue le meme pouvoir, a la meme heure : elle doit
        arriver au meme resultat, sans qu'on lui envoie les degats. */
@@ -2377,7 +2559,11 @@ void AppTamagoshi::refresh_baby(void)
         /* filet de couleur a gauche : la teinte se lit meme de loin */
         mk_box(cell, 0, 0, 5, cell_h, tint, 2);
 
-        draw_baby_face(cell, 14, 16, 48, tint, b->shape);
+        /* La silhouette dans sa propre boite : c'est elle qu'on fait respirer,
+           et pas le texte de la vignette (qui baverait). */
+        lv_obj_t *face = mk_box(cell, 14, 16, 48, 48, COL_CARD, 0);
+        lv_obj_set_style_bg_opa(face, LV_OPA_TRANSP, 0);
+        draw_baby_face(face, 0, 0, 48, tint, b->shape);
 
         lv_obj_t *name = mk_label(cell, b->name, &lv_font_montserrat_16, tint);
         lv_obj_set_pos(name, 70, 8);
@@ -2417,7 +2603,9 @@ void AppTamagoshi::refresh_baby(void)
         lv_obj_set_style_radius(bar, 3, LV_PART_INDICATOR);
 
         make_passive(cell);
+        decorate_cell(cell, face, i);
     }
+    _wave = false;
 
     update_pregnancy_ui();
 }
@@ -3205,6 +3393,38 @@ void AppTamagoshi::on_tick(lv_timer_t *t)
         /* La piranha frappe une fois par minute : la meme horloge fait aussi
            avancer son acharnement. */
         self->tick_power();
+        /* Carte d'un pouvoir long ouverte : le compte a rebours vit. */
+        if (self->_ov != nullptr && self->_ov_mode == OV_POWER_RUN &&
+            self->_ov_sub != nullptr) {
+            const bool long_power = (self->_power_kind == TAMA_PERSO_PIRANHA ||
+                                     self->_power_kind == TAMA_PERSO_AURA);
+            if (!long_power) {
+                lv_obj_add_flag(self->_ov_sub, LV_OBJ_FLAG_HIDDEN);
+            } else {
+                char sb[48];
+                const int left =
+                    tama_power_left(&self->_st, (uint32_t)time(nullptr));
+                if (self->_st.eff.kind != 0 && left > 0) {
+                    snprintf(sb, sizeof(sb), "%s - %d min %02d s",
+                             tama_perso_name(self->_power_kind), left / 60,
+                             left % 60);
+                } else {
+                    snprintf(sb, sizeof(sb), "%s - termine",
+                             tama_perso_name(self->_power_kind));
+                }
+                lv_label_set_text(self->_ov_sub, sb);
+                lv_obj_set_style_text_color(
+                    self->_ov_sub,
+                    lv_color_hex(tama_perso_rgb(self->_power_kind)), 0);
+                lv_obj_remove_flag(self->_ov_sub, LV_OBJ_FLAG_HIDDEN);
+            }
+        } else if (self->_ov != nullptr && self->_ov_mode == OV_POWER_MIRROR &&
+                   self->_ov_sub != nullptr) {
+            /* Le pouvoir de l'autre montre : pas de compte a rebours ici. Son
+               horloge n'est pas la notre, et nous n'avons aucun effet a
+               suivre — un chiffre serait faux. */
+            lv_obj_add_flag(self->_ov_sub, LV_OBJ_FLAG_HIDDEN);
+        }
         if (self->tick_pregnancy()) {
             self->show_birth();
         } else if (tama_is_pregnant(&self->_st)) {
@@ -3318,6 +3538,22 @@ void AppTamagoshi::on_ui_drain(AppTamagoshi *self)
             r.deaths = (uint8_t)(ev.c & 0xFF);
             r.blocked = (uint8_t)((ev.c >> 8) & 0xFF);
             self->show_power_result(ev.a, &r);
+            self->_wave = (r.kind == TAMA_PERSO_TERRO ||
+                           r.kind == TAMA_PERSO_SOLAIRE ||
+                           r.kind == TAMA_PERSO_NEUTRE);
+            if (self->_page == PAGE_BABY) {
+                self->refresh_baby();
+            }
+            break;
+        }
+        case UI_POWER_FAR: {
+            /* Le pouvoir de l'autre montre : la carte s'affiche, mais notre
+               collection ne bouge pas — ce ne sont pas nos bebes. */
+            const int kind = (int)(ev.a & 0xFF);
+            self->show_power_mirror(kind, (uint32_t)ev.b);
+            self->_wave = (kind == TAMA_PERSO_TERRO ||
+                           kind == TAMA_PERSO_SOLAIRE ||
+                           kind == TAMA_PERSO_NEUTRE);
             if (self->_page == PAGE_BABY) {
                 self->refresh_baby();
             }
@@ -3366,6 +3602,8 @@ void AppTamagoshi::post_power_cmd(uint32_t peer, uint32_t baby, uint32_t at)
     c.peer = peer;
     c.a = baby;
     c.b = at;
+    c.kind = _power_kind;
+    memcpy(c.genome, _power_genome, TAMA_GENOME_LEN);
     xQueueSend(_cmd_q, &c, 0);
 }
 
@@ -3418,7 +3656,7 @@ void AppTamagoshi::worker_loop(void)
                     do_baby(c.peer);
                     break;
                 case OP_POWER:
-                    do_power(c.peer, c.a, c.b);
+                    do_power(c.peer, c.a, c.b, c.kind, c.genome);
                     break;
                 default:
                     break;
@@ -3823,26 +4061,58 @@ void AppTamagoshi::handle_fight_result(uint32_t peer, const tama_msg_t *peer_msg
     }
 }
 
-void AppTamagoshi::do_power(uint32_t peer, uint32_t baby, uint32_t at)
+void AppTamagoshi::do_power(uint32_t peer, uint32_t baby, uint32_t at,
+                            uint8_t kind, const uint8_t *genome)
 {
     tama_msg_t m;
     fill_pet(&m, TAMA_MSG_POWER);
     m.baby_id = baby;
     m.nonce = at;                /* l'heure du declenchement, pas la mienne */
-    m.flags = (uint16_t)perso_of(&_st, baby);
-    for (int i = 0; i < 3; i++) {
-        if (send_msg(peer, &m) == ESP_OK) {
-            tama_msg_t r;
-            if (wait_reply(peer, TAMA_MSG_POWER_ACK, &r, 4000) &&
-                r.nonce == at) {
-                ESP_LOGI(TAG, "pouvoir %s : l'autre montre a suivi",
-                         tama_msg_name(TAMA_MSG_POWER));
-                return;
-            }
-        }
-        vTaskDelay(pdMS_TO_TICKS(120));
+    m.flags = (uint16_t)kind;
+
+    /* Figes au moment du tir par fire_power : apres, le bebe peut avoir
+       disparu (le terroriste se tue). L'identifiant seul ne suffit pas a le
+       reconnaitre — deux montres ont deja eu le meme numero pour deux bebes
+       differents —, le genome tranche. */
+    if (genome != nullptr) {
+        memcpy(m.genome, genome, TAMA_GENOME_LEN);
     }
-    ESP_LOGW(TAG, "pouvoir : l'autre montre n'a pas repondu");
+
+    if (send_msg(peer, &m) != ESP_OK) {
+        /* Le pair n'est peut-etre plus dans le cache (aucune recherche
+           recente) : on balaie quatre secondes, puis on reessaie. Sans cela,
+           « Activer » echouait silencieusement quand la recherche d'ouverture
+           etait finie. */
+        ESP_LOGI(TAG, "pouvoir : pair inconnu, balayage de 4 s");
+        do_discover(true);
+        vTaskDelay(pdMS_TO_TICKS(4000));
+        do_discover(false);
+        if (send_msg(peer, &m) != ESP_OK) {
+            ESP_LOGW(TAG, "pouvoir : envoi impossible");
+            return;
+        }
+    }
+    /* Comme pour le mariage : on referme derriere soi pour que l'autre montre
+       puisse ouvrir SON lien et repondre. Sans cette fermeture, l'acquittement
+       n'arrive jamais (l'autre montre n'arrive pas a se connecter) et l'on
+       croit a un echec alors que le pouvoir est passe. */
+    tama_ble_close(peer);
+    vTaskDelay(pdMS_TO_TICKS(120));
+
+    tama_msg_t r;
+    bool got = wait_reply(peer, TAMA_MSG_POWER_ACK, &r, 6000);
+    if (!got) {
+        ESP_LOGI(TAG, "pouvoir : pas d'acquittement, on redemande");
+        send_msg(peer, &m);
+        tama_ble_close(peer);
+        vTaskDelay(pdMS_TO_TICKS(120));
+        got = wait_reply(peer, TAMA_MSG_POWER_ACK, &r, 12000);
+    }
+    if (got) {
+        ESP_LOGI(TAG, "pouvoir : l'autre montre a suivi");
+    } else {
+        ESP_LOGW(TAG, "pouvoir : l'autre montre n'a pas repondu");
+    }
 }
 
 void AppTamagoshi::do_steal(uint32_t peer, uint32_t baby_id)
@@ -4126,7 +4396,40 @@ void AppTamagoshi::handle_msg(const tama_msg_t *m, uint32_t peer)
             return;
         }
         tama_power_t r;
-        const int rc = tama_power_fire(&_st, m->baby_id, m->nonce, &r);
+        const int bi = tama_baby_find(&_st, m->baby_id);
+        /* Meme identifiant ne veut pas dire meme bebe : les deux montres en
+           ont eu un chacune sous le meme numero. Le genome tranche. */
+        const bool same_baby =
+            (bi >= 0) &&
+            (memcmp(_st.babies[bi].genome, m->genome, TAMA_GENOME_LEN) == 0);
+        const int rc = same_baby
+                           ? tama_power_fire(&_st, m->baby_id,
+                                             (uint32_t)time(nullptr), &r)
+                           : 0;
+        if (!same_baby || rc == 0) {
+            /* Ce bebe n'est pas le notre (ou il ne peut plus rien faire) :
+               on ne rejoue pas SON calcul sur NOS bebes. On montre l'action,
+               avec sa carte et sa propre animation. Acquittement quand meme,
+               sinon l'emetteur croirait s'etre trompe. */
+            snprintf(_far_name, sizeof(_far_name), "%.12s",
+                     (m->name[0] != '\0') ? m->name : peer_label(m->src));
+            if (_far_name[0] == '\0') {
+                snprintf(_far_name, sizeof(_far_name), "%.12s", "l'autre montre");
+            }
+            UiEvt ev = {};
+            ev.kind = UI_POWER_FAR;
+            ev.a = (uint32_t)(m->flags & 0xFF);
+            ev.b = (int32_t)m->nonce;
+            xQueueSend(_ui_q, &ev, 0);
+            send_msg(peer, &ack);
+            ESP_LOGI(TAG,
+                     "pouvoir de l'autre montre : %s chez %s (nonce %u, "
+                     "bebe %08X %s), affiche sans y toucher",
+                     tama_perso_name((int)(m->flags & 0xFF)), _far_name,
+                     (unsigned)m->nonce, (unsigned)m->baby_id,
+                     same_baby ? "a nous mais epuise" : "pas a nous");
+            break;
+        }
         if (rc != 0) {
             _st.power_seq = m->nonce;
             _st.power_last = m->baby_id;
@@ -4137,9 +4440,9 @@ void AppTamagoshi::handle_msg(const tama_msg_t *m, uint32_t peer)
             ev.b = (int32_t)r.kind;
             ev.c = (int32_t)((uint32_t)r.deaths | ((uint32_t)r.blocked << 8));
             xQueueSend(_ui_q, &ev, 0);
-            ESP_LOGI(TAG, "pouvoir recu : %s, %u mort(s), %s",
-                     tama_perso_name(r.kind), (unsigned)r.deaths,
-                     r.blocked ? "bloque" : "applique");
+            ESP_LOGI(TAG, "pouvoir recu de %08X : %s, %u mort(s), %s",
+                     (unsigned)peer, tama_perso_name(r.kind),
+                     (unsigned)r.deaths, r.blocked ? "bloque" : "applique");
         }
         send_msg(peer, &ack);
         break;

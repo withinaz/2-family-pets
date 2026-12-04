@@ -46,6 +46,10 @@ private:
         /* Deux arguments libres : heure du pouvoir et bebe concerne. */
         uint32_t a;
         uint32_t b;
+        /* Pour OP_POWER : le caractere et le genome du bebe, figes au moment
+           du tir (le terroriste disparait en explosant). */
+        uint8_t  kind;
+        uint8_t  genome[TAMA_GENOME_LEN];
     };
     enum { OP_NONE = 0, OP_BLE_ON, OP_SCAN_ON, OP_SCAN_OFF, OP_MARRY, OP_FIGHT,
            OP_DIVORCE, OP_BABY, OP_POWER };
@@ -63,7 +67,7 @@ private:
         uint32_t   peer;
     };
     enum { UI_REFRESH = 0, UI_TOAST, UI_PEER, UI_BUSY, UI_OVERLAY, UI_OV_HIDE,
-           UI_POWER };
+           UI_POWER, UI_POWER_FAR };
 
     /*
      * Surcouche animee : une seule carte pour toutes les actions (mariage,
@@ -84,6 +88,7 @@ private:
         OV_BABY_CARD,        /* fiche d'un bebe : caractere, PV, pouvoir */
         OV_POWER_ASK,        /* confirmer une attaque (piranha, terro) */
         OV_POWER_RUN,        /* le pouvoir part : animation + bilan    */
+        OV_POWER_MIRROR,     /* le pouvoir de l'autre montre, vu d'ici */
     };
 
     /* ---- construction --------------------------------------------- */
@@ -119,11 +124,17 @@ private:
     void show_baby_card(uint32_t baby_id);
     void fire_power(uint32_t baby_id);
     void show_power_result(uint32_t baby_id, const tama_power_t *r);
+    /* Le meme pouvoir, mais lance par l'autre montre : on le montre sans
+       toucher a notre collection (elle n'a pas ces bebes-la). */
+    void show_power_mirror(int kind, uint32_t at);
     /* Fait avancer l'effet en cours (piranha) ; retourne 1 si l'etat a bouge. */
     int  tick_power(void);
     /* Petites animations dessinees (un dessin par pouvoir). */
     void fx_play(int kind, uint32_t color);
     void fx_stop(void);
+    /* Habille une vignette de la collection : respiration, halo d'aura,
+       tremblement de la victime, onde d'un pouvoir qui part. */
+    void decorate_cell(lv_obj_t *cell, lv_obj_t *face, int index);
     /* Nom qu'une montre voisine annonce en ce moment, ou nullptr si elle
        n'a pas encore ete entendue. */
     const char *peer_live_name(uint32_t id) const;
@@ -183,7 +194,8 @@ private:
     void post_cmd(uint8_t op, uint32_t peer);
     /* Commande avec deux arguments : le pouvoir parti, et son heure. */
     void post_power_cmd(uint32_t peer, uint32_t baby, uint32_t at);
-    void do_power(uint32_t peer, uint32_t baby, uint32_t at);
+    void do_power(uint32_t peer, uint32_t baby, uint32_t at, uint8_t kind,
+                  const uint8_t *genome);
     void do_discover(bool on);
     void do_marry(uint32_t peer);
     void do_fight(uint32_t peer);
@@ -292,6 +304,15 @@ private:
     int       _fx_kind = 0;
     uint32_t  _sel_baby = 0;        /* bebe dont la fiche est ouverte */
     uint8_t   _power_kind = 0;      /* caractere en cours d'animation */
+    bool      _wave = false;        /* une onde doit traverser la collection */
+    /* Pouvoir venu de l'autre montre : son auteur et l'heure du tir, pour
+       que le compte a rebours colle a celui de l'emetteur. */
+    char      _far_name[13] = {0};
+    uint32_t  _far_at = 0;
+    /* Le bébé qui vient de tirer, figé avant le tir : le terroriste meurt en
+       explosant, et sa fiche disparaît de la collection — on ne peut donc
+       plus la relire au moment d'envoyer le message. */
+    uint8_t   _power_genome[TAMA_GENOME_LEN] = {0};
     lv_obj_t *_ov_yes = nullptr;
     lv_obj_t *_ov_yes_lbl = nullptr;
     lv_obj_t *_ov_no = nullptr;

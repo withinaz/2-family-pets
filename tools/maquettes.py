@@ -467,6 +467,67 @@ def feuille_persos() -> str:
     return page("".join(b), W, H, BG)
 
 
+def aura_fx(d: int, color: str = "#7CE7FF") -> str:
+    """Une image de l'animation d'aura : deux anneaux et un halo."""
+    c = d / 2
+    return (f'<svg width="{d}" height="{d}" viewBox="0 0 {d} {d}">'
+            f'<circle cx="{c}" cy="{c}" r="{d*0.44:.1f}" fill="{color}" opacity="0.10"/>'
+            f'<circle cx="{c}" cy="{c}" r="{d*0.30:.1f}" fill="none" stroke="{color}" stroke-width="4" opacity="0.9"/>'
+            f'<circle cx="{c}" cy="{c}" r="{d*0.20:.1f}" fill="none" stroke="{color}" stroke-width="2" opacity="0.7"/>'
+            f'<circle cx="{c}" cy="{c}" r="{d*0.06:.1f}" fill="{color}"/></svg>')
+
+
+def jaw_fx(d: int, color: str = "#FF3B3B") -> str:
+    """Une image de l'animation de la piranha : la mâchoire ouverte."""
+    import math as _m
+    c = d / 2
+    teeth = ""
+    for i in range(5):
+        x = d * (0.20 + i * 0.15)
+        teeth += (f'<polygon points="{x-7:.1f},{c-26:.1f} {x+7:.1f},{c-26:.1f} {x:.1f},{c-12:.1f}" fill="#F4E9FF"/>')
+        teeth += (f'<polygon points="{x-7:.1f},{c+26:.1f} {x+7:.1f},{c+26:.1f} {x:.1f},{c+12:.1f}" fill="#F4E9FF"/>')
+    return (f'<svg width="{d}" height="{d}" viewBox="0 0 {d} {d}">'
+            f'<path d="M{d*0.10:.1f},{c-4:.1f} A{d*0.40:.1f},{d*0.30:.1f} 0 0 1 {d*0.90:.1f},{c-4:.1f}" '
+            f'fill="none" stroke="{color}" stroke-width="12" stroke-linecap="round"/>'
+            f'<path d="M{d*0.10:.1f},{c+4:.1f} A{d*0.40:.1f},{d*0.30:.1f} 0 0 0 {d*0.90:.1f},{c+4:.1f}" '
+            f'fill="none" stroke="{color}" stroke-width="12" stroke-linecap="round"/>'
+            f'{teeth}</svg>')
+
+
+def ecran_miroir() -> str:
+    """Le pouvoir de l'autre montre : carte miroir, rien n'est applique ici."""
+    card_x, card_y = 35, 55
+    col = "#7CE7FF"
+    b = [f'<div style="position:absolute;inset:0;background:rgba(0,0,0,0.7)"></div>']
+    b.append(box(card_x, card_y, 340, 392, CARD, 18, col, 1, 0.5))
+    b.append(text(card_x, card_y + 8, "Pouvoir", 20, col, 500, 340, "center"))
+    b.append(f'<div style="position:absolute;left:{card_x + 95}px;top:{card_y + 44}px">{aura_fx(150)}</div>')
+    b.append(text(card_x + 20, card_y + 236, "Sushi", 26, col, 600, 300, "center"))
+    b.append(text(card_x + 20, card_y + 292,
+                  "Chez Sushi, une aura se leve :\nsa collection est protegee 30 minutes.",
+                  12, DIM, 400, 300, "center"))
+    b.append(box(card_x + 90, card_y + 326, 160, 44, "#2E7D5B", 12))
+    b.append(text(card_x + 90, card_y + 340, "Fermer", 16, TEXT, 400, 160, "center"))
+    return page("".join(b))
+
+
+def ecran_pouvoir_duree() -> str:
+    """Un pouvoir long, avec son compte a rebours vivant."""
+    card_x, card_y = 35, 55
+    col = "#FF3B3B"
+    b = [f'<div style="position:absolute;inset:0;background:rgba(0,0,0,0.7)"></div>']
+    b.append(box(card_x, card_y, 340, 392, CARD, 18, col, 1, 0.5))
+    b.append(text(card_x, card_y + 8, "Pouvoir", 20, col, 500, 340, "center"))
+    b.append(f'<div style="position:absolute;left:{card_x + 95}px;top:{card_y + 44}px">{jaw_fx(150)}</div>')
+    b.append(text(card_x + 20, card_y + 238,
+                  "Elle mord : -3 PV par minute,\nun bebe tous les dix minutes.",
+                  12, DIM, 400, 300, "center"))
+    b.append(text(card_x + 20, card_y + 266, "piranha - 17 min 32 s", 12, col, 500, 300, "center"))
+    b.append(box(card_x + 90, card_y + 326, 160, 44, "#2E7D5B", 12))
+    b.append(text(card_x + 90, card_y + 340, "Fermer", 16, TEXT, 400, 160, "center"))
+    return page("".join(b))
+
+
 def feuille_bebes() -> str:
     W, H = 1180, 520
     b = []
@@ -605,6 +666,8 @@ def main() -> int:
         ("bebe.html", ecran_bebe(), 410, 502, "ecran-bebe.png", 2.0),
         ("pouvoir.html", ecran_pouvoir(), 410, 502, "ecran-pouvoir.png", 2.0),
         ("persos.html", feuille_persos(), 1200, 440, "personnalites.png", 2.0),
+        ("miroir.html", ecran_miroir(), 410, 502, "ecran-miroir.png", 2.0),
+        ("pouvoir-duree.html", ecran_pouvoir_duree(), 410, 502, "ecran-pouvoir-duree.png", 2.0),
         ("bebes-dix.html", feuille_bebes(), 1180, 520, "bebes-dix.png", 2.0),
         ("protocole.html", protocole(), 1300, 300, "protocole.png", 2.0),
         ("duo.html", duo(), 1600, 780, "duo.png", 1.5),

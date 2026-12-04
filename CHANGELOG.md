@@ -5,6 +5,33 @@ le lecteur** ; le détail technique est dans [`docs/05-bugs.md`](docs/05-bugs.md
 
 ---
 
+## v0.18 — 2026-12-04 · Les pouvoirs traversent le BLE
+
+**Le jalon.** La mise en face de deux montres a révélé trois bugs que la montre
+seule ne pouvait pas montrer. Le pouvoir est désormais **rejoué sur le bon
+bébé**, ou **montré** quand ce n'est pas le nôtre.
+
+- **Trois bugs corrigés** : le récepteur rejouait un identifiant qu'il n'avait
+  pas (et acquittait sans rien afficher) ; deux bébés différents portaient le
+  même numéro, si bien qu'une aura s'appliquait en terroriste ; le terroriste
+  mourait avant l'envoi et le message partait sans caractère.
+- Le `POWER` transporte le **génome** et le **caractère figé avant le tir**. À
+  la réception : même génome → rejeu sur la collection ; sinon → **carte
+  miroir** (même animation, nom du compagnon, rien appliqué, aucune sauvegarde).
+- **Acquittement réparé** : le lien est refermé après l'envoi, comme pour le
+  mariage, sinon l'`ACK` n'arrive jamais. Délais 6 s / 12 s, balayage de 4 s si
+  le pair a quitté le cache.
+- **Les vignettes respirent** (1,00 ↔ 1,04, décalées) ; pendant une action,
+  l'aura fait battre un halo, la piranha fait trembler sa victime, les pouvoirs
+  instantanés font passer une onde.
+- **La carte d'action tourne en boucle** tant qu'elle est ouverte, avec un
+  **compte à rebours vivant** pour l'aura et la piranha (`piranha - 17 min 32 s`).
+- Binaire 6 559 984 octets ; 1 576 vérifications, 0 échec (le cœur est inchangé).
+
+**Publication du dépôt** : branche `v0.18-ble-pouvoirs`, deux nouvelles
+maquettes (carte miroir, pouvoir long), documentation et journal des bugs mis à
+jour.
+
 ## v0.17 — 2026-12-04 · Les bébés ont un caractère
 
 **Le jalon.** Chaque bébé reçoit, à sa conception, **un caractère** tiré de son

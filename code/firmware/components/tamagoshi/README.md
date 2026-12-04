@@ -121,8 +121,8 @@ avec **sa silhouette** et **sa teinte**.
   toute seule — et si son horloge est revenue en arrière, la grossesse repart
   de zéro au lieu de durer un temps absurde.
 * La collection **survit à l'extinction** (NVS, version 5 de la sauvegarde :
-  dix bébés, avec leur caractère et leurs points de vie, tiennent dans moins
-  d'un kilooctet) ; elle n'est effacée que par un **divorce**, comme le reste de la
+  dix bébés, avec leur caractère et leurs points de vie, tiennent dans moins de
+  400 octets) ; elle n'est effacée que par un **divorce**, comme le reste de la
   mémoire du couple.
 
 La naissance affiche une carte « Naissance ! » : le bébé **en grand** (sa
@@ -591,14 +591,31 @@ Points de conception :
 - **Vol de bébé** : seul le vainqueur envoie `STEAL` ; le gardien applique le
   changement, renvoie les données complètes du bébé, et le vainqueur les stocke.
   Le bébé reste **unique** (un seul propriétaire), ce qui donne un sens au vol.
-- **Pouvoir rejoué, pas transmis** : un `POWER` ne transporte que l'identifiant
-  du bébé et l'heure du déclenchement (`nonce`). Le destinataire appelle la même
-  fonction `tama_power_fire()`, avec cette heure-là : il arrive au même résultat
-  sans qu'on lui envoie les dégâts. Un `POWER` reçu deux fois est reconnu
-  (`power_seq` + `power_last`) et simplement acquitté. Si l'autre montre est
+- **Pouvoir rejoué, pas transmis** : un `POWER` transporte l'identifiant du
+  bébé, son génome, son caractère et l'heure du déclenchement (`nonce`). Si le
+  génome correspond, le destinataire appelle `tama_power_fire()` sur son bébé,
+  avec sa propre horloge : il recalcule les dégâts au lieu de les recevoir. Un
+  `POWER` reçu deux fois est reconnu (`power_seq` + `power_last`) et simplement
+  acquitté. Si l'autre montre est
   hors de portée, l'émetteur réessaie trois fois puis le dit dans son journal ;
   les deux collections divergent alors jusqu'au prochain pouvoir — c'est la
   limite assumée de cette mécanique.
+- **Le même bébé, ou pas ?** Un `POWER` transporte aussi le **génome** du bébé
+  (`genome[8]`) et son caractère (`flags`). L'identifiant seul ne suffit pas :
+  les deux montres se sont déjà retrouvées avec le même numéro pour deux bébés
+  différents — le récepteur appliquait alors *son* bébé, et une aura lancée
+  devenait un terroriste à l'écran. Si le génome ne correspond pas, la montre
+  affiche la carte **miroir** : même carte, même animation, le nom du compagnon
+  de l'autre montre, et **rien n'est appliqué** chez elle (aucun PV, aucun
+  effet, aucune sauvegarde). Si le génome correspond, elle rejoue le calcul
+  comme avant.
+- **Figé avant le tir** : le caractère et le génome sont lus *avant*
+  `tama_power_fire()` et transportés dans la commande. Le terroriste meurt en
+  explosant : sa fiche disparaît de la collection, et une lecture après le tir
+  renvoyait « caractère 0 » — le message partait sans pouvoir identifiable.
+- **Pas de compte à rebours miroir** : la carte miroir n'affiche pas de temps
+  restant. Les deux montres n'ont pas la même horloge (aucune ne se synchronise)
+  et il n'y a aucun effet local à suivre : un chiffre serait faux.
 
 ### La sauvegarde versionnée
 
@@ -620,8 +637,8 @@ l'application relance donc un scan toute seule à l'ouverture (15 s), et
 réaffiche le partenaire retenu en attendant.
 
 Taille d'un bébé dans le blob : **45 octets plus son nom** (~50 octets en
-pratique, depuis la v5), soit ~500 octets pour dix bébés. `TAMA_CODEC_MAX`
-(2048 o) laisse de la marge pour la collection complète et les champs à venir.
+pratique), soit ~500 octets pour dix bébés. `TAMA_CODEC_MAX` (2048 o) laisse de
+la marge pour la collection complète et les champs à venir.
 
 - La sérialisation est **explicite** (champ par champ), jamais un `memcpy` de
   la structure : ajouter un champ en v2 ne fera pas relire de travers une
@@ -791,6 +808,7 @@ dialogue entre **deux** montres (une seule était branchée).
 
 | Version | Date | Contenu |
 |---|---|---|
+| 0.18 | 2026-12-04 | **les pouvoirs traversent vraiment le BLE, dans les deux sens** : chaque vignette **respire en boucle** (échelle 1,00 ↔ 1,04, décalée d'une vignette à l'autre) et, pendant une action, l'aura fait battre un halo autour de chaque bébé, la piranha fait trembler sa victime (contour clignotant pour l'auteure), les pouvoirs instantanés font passer une onde sur la collection. La carte d'action ne s'arrête plus : anneaux, mâchoire, explosion, soleil et « z » tournent **tant qu'elle est ouverte**, avec un **compte à rebours vivant** pour l'aura et la piranha. Côté protocole, trois corrections trouvées à l'essai sur deux montres : le récepteur rejouait `tama_power_fire()` avec l'identifiant d'un bébé qu'il n'avait pas (il acquittait sans rien montrer) ; **deux montres portaient le même identifiant pour deux bébés différents**, si bien qu'une aura lancée s'appliquait en terroriste chez l'autre ; et le terroriste, qui meurt en explosant, voyait sa fiche disparaître avant l'envoi, d'où un message sans caractère. Désormais le message transporte le **génome** et le **caractère figé avant le tir** ; si le génome ne correspond pas, la montre affiche une **carte miroir** (même animation, nom du compagnon, rien appliqué, aucune sauvegarde). Acquittement corrigé (lien refermé comme pour le mariage, sinon l'`ACK` n'arrive jamais) et balayage de 4 s quand le pair sort du cache. Vérifié sur les deux montres : `pouvoir recu … applique` + `ACK` (bébé partagé), et `pouvoir de l'autre montre : terroriste chez Sushi … pas a nous` / `aura chez Maki` (carte miroir, état intact) |
 | 0.17 | 2026-12-04 | **les bébés ont un caractère** : piranha, neutre, terroriste, solaire ou aura, tiré du génome à la conception et révélé à la naissance, activé en touchant la vignette. Chaque bébé a **30 points de vie** (barre sur la vignette, fiche détaillée au doigt) et **un pouvoir qui ne part qu'une fois** : la piranha retire 3 PV par minute pendant une demi-heure, le terroriste explose (−80 % à tous, et meurt), le solaire rend tous les PV, l'aura protège la collection trente minutes, le neutre ne fait rien. Piranha et terroriste **redemandent confirmation**. Les dégâts se calculent sur l'**heure de déclenchement**, donc la montre qui reçoit le `POWER` par le BLE rejoue exactement la même chose ; un acharnement **continue montre éteinte** et se rattrape au rallumage. Cinq **petites animations dessinées** (mâchoire, « z », explosion, soleil, anneaux) remplacent toute image : zéro octet de flash. Sauvegarde **v5** (`perso`, `hp`, `used` par bébé + l'effet en cours, migration v4 automatique), tests du cœur à **1 576 vérifications** avec la relecture d'une sauvegarde v4 |
 | 0.16 | 2026-12-02 | **dix silhouettes** : chaque bébé a désormais **sa forme** en plus de sa teinte — rond, œuf, carré, triangle, étoile, cœur, hexagone, goutte, fleur, losange — tirée du génome et jamais deux fois la même dans une portée, si bien qu'une collection pleine montre les dix formes et les dix couleurs. Les silhouettes sont **dessinées** (polygones remplis en éventail de triangles, visage posé dans une boîte propre à chaque forme : sinon les yeux débordent du triangle ou de la goutte) ; **la carte « Naissance ! » montre le bébé en grand** (150 px) au lieu de l'animation du compagnon teintée ; sauvegarde **v4** (`shape` après `color`, migration v3 automatique qui attribue les silhouettes à la lecture), tests du cœur à **1 483 vérifications** avec la relecture d'une sauvegarde v3 |
 | 0.15 | 2026-12-02 | **le compte à rebours des deux côtés** : la montre qui reçoit la demande de bébé prévenait son écran *après* avoir répondu (l'envoi peut reprendre trois fois) et la carte de grossesse n'était pas reconstruite si l'on était sur la page « Bebes » — d'où une grossesse en mémoire mais rien à l'écran. Ordre corrigé (état → écran → réponse), page qui se répare toute seule, compte à rebours journalisé une fois par minute. Demande de bébé **idempotente** (nonce de réponse tiré de la demande, renvoi à 9 s, confirmation au lieu d'un refus) ; **bouton retour** des pages « Bebes » et « Réseau » déplacé à 22 px du bord avec une cible de 62 × 62 (il ne répondait pas, collé au bord de la dalle) ; refus de grossesse enfin journalisés avec leur raison |
