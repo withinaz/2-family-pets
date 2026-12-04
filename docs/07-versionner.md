@@ -8,8 +8,8 @@ la convention et la routine de mise à jour.
 
 ## 1. Le principe
 
-- La version du dépôt suit la version du firmware : **v0.16** du firmware =
-  tag `v0.16.0` du dépôt.
+- La version du dépôt suit la version du firmware : **v0.17** du firmware =
+  tag `v0.17.0` du dépôt.
 - Une mise à jour = **un commit + un tag + un push**. Jamais de commit sans
   documentation à jour.
 - Les images sont **régénérées** quand l'interface change, jamais retouchées à
@@ -43,28 +43,61 @@ humaine.
 
 | Changement | Version | Exemple |
 |---|---|---|
-| correction de bug sans changement visible | `PATCH` | v0.16.1 |
+| correction de bug sans changement visible | `PATCH` | v0.17.1 |
 | fonctionnalité, écran, action | `MINOR` | v0.17.0 |
 | rupture de format de sauvegarde ou de protocole | `MAJOR` (ou `MINOR` tant que le prototype n'est pas stable) | v1.0.0 |
 
 Tant que le projet est un prototype, la version mineure porte les jalons
-(v0.14, v0.15, v0.16…). Le passage en **v1.0** marquera la première version
+(v0.14, v0.15, v0.16, v0.17…). Le passage en **v1.0** marquera la première version
 considérée comme stable pour la production.
 
 ---
 
-## 4. Le message de commit
+## 4. Une branche par développement important
+
+`main` est **l'état publié**. Un développement important — une fonctionnalité,
+un changement de format, une refonte d'écran — se fait sur une branche dédiée,
+puis se fusionne :
+
+```powershell
+git switch -c v0.17-personnalites
+# ... commits ...
+git push -u origin v0.17-personnalites
+
+git switch main
+git merge --no-ff v0.17-personnalites -m "Fusionne v0.17 — personnalités"
+git tag -a v0.17.0 -m "v0.17 — les bébés ont un caractère"
+git push origin main --tags
+```
+
+Pourquoi :
+
+- l'historique de `main` montre **un point d'entrée par jalon** (le commit de
+  fusion), pas une suite de petits commits intermédiaires ;
+- la branche reste consultable après coup : on peut voir le travail tel qu'il a
+  été fait ;
+- une mise à jour purement documentaire peut rester sur `main` (pas de branche
+  pour une virgule).
+
+La demande « met a jour » précise s'il s'agit d'un développement important. Si
+oui, la branche est créée et nommée `vX.Y-sujet` ; sinon, le commit va sur
+`main`.
+
+---
+
+## 5. Le message de commit
 
 Format court, en français, à l'impératif :
 
 ```
-v0.16 — dix silhouettes de bébés, sauvegarde v4
+v0.17 — les bébés ont un caractère
 
-- dessin des dix formes (rond, œuf, carré, triangle, étoile, cœur,
-  hexagone, goutte, fleur, losange), visage dans une boîte par forme
-- carte de naissance : le bébé en grand (150 px)
-- sauvegarde v4 : un octet `shape` par bébé, migration v3
-- 1 483 vérifications, 0 échec
+- cinq caractères (piranha, neutre, terroriste, solaire, aura), 30 PV,
+  un pouvoir à usage unique
+- fiche au doigt, confirmation pour les attaques, cinq animations dessinées
+- sauvegarde v5 (`perso`, `hp`, `used`, effet en cours), migration v4
+- pouvoir rejoué par le BLE à l'heure du déclenchement, idempotent
+- 1 576 vérifications, 0 échec
 - documentation et maquettes à jour
 ```
 
@@ -72,10 +105,10 @@ Le corps liste **ce qui change pour le lecteur**, pas les fichiers touchés.
 
 ---
 
-## 5. Les tags
+## 6. Les tags
 
 ```powershell
-git tag -a v0.16.0 -m "v0.16 — dix silhouettes, sauvegarde v4"
+git tag -a v0.17.0 -m "v0.17 — les bébés ont un caractère"
 git push origin main --tags
 ```
 
@@ -84,7 +117,7 @@ Les tags sont **annotés** et ne sont jamais déplacés. Si une correction doit
 
 ---
 
-## 6. Ce qui doit rester cohérent
+## 7. Ce qui doit rester cohérent
 
 Avant chaque publication, vérifier :
 
@@ -102,7 +135,7 @@ manquant : en cas de doute, on écrit « non mesuré » plutôt qu'une estimatio
 
 ---
 
-## 7. Les fichiers générés
+## 8. Les fichiers générés
 
 | Fichier | Généré par | Versionné ? |
 |---|---|---|
@@ -118,7 +151,7 @@ la montre restent la preuve.
 
 ---
 
-## 8. En cas d'oubli
+## 9. En cas d'oubli
 
 - **Un fichier de code a changé mais le dépôt non** : la première question à se
   poser est « est-ce que ça change ce que raconte le dépôt ? ». Si oui, mise à

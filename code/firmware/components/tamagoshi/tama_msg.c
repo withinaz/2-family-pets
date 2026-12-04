@@ -169,6 +169,8 @@ const char *tama_msg_name(uint8_t type)
     case TAMA_MSG_STEAL:       return "STEAL";
     case TAMA_MSG_STEAL_ACK:   return "STEAL_ACK";
     case TAMA_MSG_STATE:       return "STATE";
+    case TAMA_MSG_POWER:       return "POWER";
+    case TAMA_MSG_POWER_ACK:   return "POWER_ACK";
     default:                   return "?";
     }
 }

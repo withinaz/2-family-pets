@@ -455,6 +455,304 @@ static int test_v3_migration(void)
     return 0;
 }
 
+/* Blob v4 : collection avec teinte et silhouette, mais sans caractere ni
+   points de vie. Sert a verifier qu'une montre deja remplie de bebes ne perd
+   rien en passant au firmware des personnalites. */
+static size_t v4_make(const tama_state_t *s, uint8_t *buf, size_t cap)
+{
+    if (cap < 128) {
+        return 0;
+    }
+    for (int i = 0; i < 4; i++) {
+        buf[i] = (uint8_t)"TMSV"[i];
+    }
+    v2w w = {.b = buf, .at = 12};
+    v2_u32(&w, s->device_id);
+    v2_str(&w, s->device_name);
+    v2_u32(&w, s->net_hash);
+    v2_pet(&w, &s->pet);
+    v2_u8(&w, s->baby_count);
+    for (int i = 0; i < (int)s->baby_count; i++) {
+        v2_baby(&w, &s->babies[i]);
+        v2_u8(&w, s->babies[i].color);
+        v2_u8(&w, s->babies[i].shape);
+    }
+    v2_u8(&w, s->bond_count);
+    for (int i = 0; i < (int)s->bond_count; i++) {
+        const tama_bond_t *b = &s->bonds[i];
+        v2_u32(&w, b->id);
+        for (int k = 0; k < 6; k++) {
+            v2_u8(&w, b->mac[k]);
+        }
+        v2_str(&w, b->name);
+        v2_u8(&w, b->state);
+        v2_u32(&w, b->since);
+        v2_u32(&w, b->baby_id);
+        v2_u16(&w, b->fights);
+        v2_u16(&w, b->wins);
+    }
+    v2_u8(&w, (uint8_t)s->active);
+    v2_u32(&w, s->save_seq);
+    v2_u32(&w, s->born_count);
+    v2_u32(&w, s->fight_count);
+    v2_u32(&w, s->marry_count);
+    v2_u32(&w, s->divorce_count);
+    v2_u32(&w, s->steal_count);
+    v2_u8(&w, s->log_head);
+    v2_u8(&w, s->log_count);
+    for (int i = 0; i < TAMA_LOG_SLOTS; i++) {
+        v2_u32(&w, s->log[i].at);
+        v2_u8(&w, s->log[i].kind);
+        v2_u32(&w, s->log[i].partner);
+        v2_u32(&w, s->log[i].arg);
+    }
+    v2_u32(&w, s->last_peer);
+    v2_str(&w, s->last_peer_name);
+    v2_u8(&w, s->preg.active);
+    v2_u32(&w, s->preg.started_at);
+    v2_u32(&w, s->preg.due_at);
+    v2_baby(&w, &s->preg.baby);
+    v2_u8(&w, s->preg.baby.color);
+    v2_u8(&w, s->preg.baby.shape);
+
+    const size_t payload = w.at - 12;
+    const uint32_t crc = tama_crc32(&buf[12], payload);
+    buf[4] = 4;
+    buf[5] = 0;
+    buf[6] = (uint8_t)(payload & 0xFFu);
+    buf[7] = (uint8_t)((payload >> 8) & 0xFFu);
+    buf[8] = (uint8_t)(crc & 0xFFu);
+    buf[9] = (uint8_t)((crc >> 8) & 0xFFu);
+    buf[10] = (uint8_t)((crc >> 16) & 0xFFu);
+    buf[11] = (uint8_t)((crc >> 24) & 0xFFu);
+    return w.at;
+}
+
+static int test_v4_migration(void)
+{
+    tama_state_t s;
+    tama_state_default(&s, 0x4A4Au, "Quatre");
+    uint8_t mac[6] = {1, 1, 2, 3, 5, 8};
+    tama_marry(&s, 0x5B5Bu, "Yuki", mac, 1234);
+
+    tama_pet_t other;
+    tama_pet_new(&other, 0x9EEu, 0, 1);
+    for (int i = 0; i < 2; i++) {
+        tama_baby_t b;
+        tama_baby_make_sym(&b, &s.pet, &other, 0x4100u + (uint32_t)i,
+                           s.device_id);
+        CHECK(tama_expect_baby(&s, &b, 2000));
+        CHECK(tama_pregnancy_update(&s, 2000 + TAMA_GESTATION_S) == 1);
+        s.babies[i].color = (uint8_t)(i + 2);
+        s.babies[i].shape = (uint8_t)(i + 5);
+        /* Le caractere et les PV existent deja dans la structure, mais une
+           sauvegarde v4 ne les ecrit pas : la relecture doit les retrouver. */
+        s.babies[i].perso = TAMA_PERSO_NONE;
+        s.babies[i].hp = 1;
+    }
+    tama_baby_t pending;
+    tama_baby_make_sym(&pending, &s.pet, &other, 0x4F00u, s.device_id);
+    CHECK(tama_expect_baby(&s, &pending, 6000));
+    s.preg.baby.shape = 7;      /* silhouette choisie a la main */
+
+    static uint8_t buf[TAMA_CODEC_MAX];
+    const size_t n = v4_make(&s, buf, sizeof(buf));
+    CHECK(n > 12);
+    CHECK(tama_codec_version(buf, n) == 4);
+
+    tama_state_t r;
+    CHECK(tama_codec_unpack(buf, n, &r) == 0);
+    CHECK(r.baby_count == 2);
+    CHECK(r.babies[0].color == 2 && r.babies[0].shape == 5);
+    CHECK(r.babies[1].color == 3 && r.babies[1].shape == 6);
+    /* Le caractere est tire du genome, comme a la naissance. */
+    CHECK(r.babies[0].perso >= 1 && r.babies[0].perso <= TAMA_PERSO_COUNT);
+    CHECK(r.babies[1].perso >= 1 && r.babies[1].perso <= TAMA_PERSO_COUNT);
+    CHECK(r.babies[0].perso == tama_baby_pick_perso(r.babies[0].genome));
+    /* Et tous les points de vie. */
+    CHECK(r.babies[0].hp == TAMA_BABY_HP);
+    CHECK(r.babies[1].hp == TAMA_BABY_HP);
+    CHECK(r.babies[0].used == 0 && r.babies[1].used == 0);
+    /* La grossesse garde sa silhouette et recoit son caractere. */
+    CHECK(tama_is_pregnant(&r));
+    CHECK(r.preg.baby.shape == 7);
+    CHECK(r.preg.baby.perso >= 1 && r.preg.baby.perso <= TAMA_PERSO_COUNT);
+    CHECK(r.babies[0].hp == TAMA_BABY_HP);
+    CHECK(r.eff.kind == 0);
+    return 0;
+}
+
+/* Ajoute un bebe de test, avec un genome qui change a chaque appel. */
+static void add_baby(tama_state_t *s, uint32_t id, uint8_t seed)
+{
+    tama_baby_t b;
+    memset(&b, 0, sizeof(b));
+    b.id = id;
+    b.owner = s->device_id;
+    b.present = 1;
+    b.generation = 1;
+    for (int i = 0; i < TAMA_GENOME_LEN; i++) {
+        b.genome[i] = (uint8_t)(seed * 37u + (uint32_t)i * 11u);
+    }
+    snprintf(b.name, sizeof(b.name), "B%u", (unsigned)(id & 0xFFu));
+    tama_baby_keep(s, &b);
+}
+
+static int test_personalities(void)
+{
+    /* Tirage : stable, borne, et les cinq caracteres sortent vraiment. */
+    uint8_t g[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+    const uint8_t p = tama_baby_pick_perso(g);
+    CHECK(p >= 1 && p <= TAMA_PERSO_COUNT);
+    CHECK(tama_baby_pick_perso(g) == p);
+    int seen = 0;
+    for (int k = 1; k <= 300; k++) {
+        uint8_t gg[8];
+        for (int i = 0; i < TAMA_GENOME_LEN; i++) {
+            gg[i] = (uint8_t)(k * 13 + i * 7);
+        }
+        seen |= 1 << tama_baby_pick_perso(gg);
+    }
+    CHECK((seen & 0x3E) == 0x3E);
+    CHECK(strcmp(tama_perso_name(TAMA_PERSO_PIRANHA), "piranha") == 0);
+
+    /* Naissance : points de vie pleins, caractere tire, pouvoir disponible. */
+    tama_state_t s;
+    tama_state_default(&s, 0x5A5Au, "Cinq");
+    add_baby(&s, 0x101, 1);
+    add_baby(&s, 0x102, 2);
+    add_baby(&s, 0x103, 3);
+    CHECK(s.baby_count == 3);
+    for (int i = 0; i < 3; i++) {
+        CHECK(s.babies[i].hp == TAMA_BABY_HP);
+        CHECK(s.babies[i].perso >= 1 && s.babies[i].perso <= TAMA_PERSO_COUNT);
+        CHECK(s.babies[i].used == 0);
+        CHECK(tama_baby_can_act(&s, s.babies[i].id));
+    }
+
+    /* Piranha : 3 PV par minute, un bebe tous les dix minutes, et elle
+       s'arrete au bout d'une demi-heure. */
+    s.babies[0].perso = TAMA_PERSO_PIRANHA;
+    const uint32_t t0 = 10000;
+    const uint8_t hp1 = s.babies[1].hp;
+    tama_power_t r;
+    CHECK(tama_power_fire(&s, s.babies[0].id, t0, &r) == 1);
+    CHECK(r.fired == 1 && r.kind == TAMA_PERSO_PIRANHA);
+    CHECK(!tama_baby_can_act(&s, s.babies[0].id));
+    CHECK(tama_power_left(&s, t0) == TAMA_POWER_S);
+    CHECK(tama_power_tick(&s, t0 + 59, &r) == 0);
+    CHECK(tama_power_tick(&s, t0 + 60, &r) == 1);
+    CHECK(s.babies[1].hp == (uint8_t)(hp1 - TAMA_PIRANHA_DMG));
+    /* Le premier bebe tombe a la dixieme minute. */
+    CHECK(tama_power_tick(&s, t0 + 600, &r) == 1);
+    CHECK(r.deaths == 1);
+    CHECK(s.baby_count == 2);
+    /* Le second tient dix minutes de plus. */
+    CHECK(tama_power_tick(&s, t0 + 1200, &r) == 1);
+    CHECK(r.deaths == 1);
+    CHECK(s.baby_count == 1);
+    /* Plus personne a manger : plus rien ne bouge, puis l'effet s'efface. */
+    CHECK(tama_power_tick(&s, t0 + 1500, &r) == 0);
+    CHECK(tama_power_tick(&s, t0 + TAMA_POWER_S, &r) == 1);
+    CHECK(s.eff.kind == 0);
+
+    /* Aura : elle annule la piranha, qui ne part pas et ne se consomme pas. */
+    tama_state_t a;
+    tama_state_default(&a, 0x6B6Bu, "Six");
+    add_baby(&a, 0x201, 4);
+    add_baby(&a, 0x202, 5);
+    a.babies[0].perso = TAMA_PERSO_AURA;
+    a.babies[1].perso = TAMA_PERSO_PIRANHA;
+    CHECK(tama_power_fire(&a, a.babies[0].id, t0, &r) == 1);
+    CHECK(a.eff.kind == TAMA_PERSO_AURA);
+    CHECK(tama_power_fire(&a, a.babies[1].id, t0 + 10, &r) == -1);
+    CHECK(r.blocked == 1);
+    CHECK(!a.babies[1].used);
+    CHECK(tama_power_tick(&a, t0 + 900, &r) == 0);
+    CHECK(a.babies[1].hp == TAMA_BABY_HP);
+    /* L'aura passee, la piranha repart. */
+    CHECK(tama_power_tick(&a, t0 + TAMA_POWER_S, &r) == 1);
+    CHECK(a.eff.kind == 0);
+    CHECK(tama_power_fire(&a, a.babies[1].id, t0 + TAMA_POWER_S + 1, &r) == 1);
+
+    /* Terroriste : -80 % a tous les autres, et elle explose. */
+    tama_state_t t;
+    tama_state_default(&t, 0x7C7Cu, "Sept");
+    add_baby(&t, 0x301, 6);
+    add_baby(&t, 0x302, 7);
+    add_baby(&t, 0x303, 8);
+    t.babies[0].perso = TAMA_PERSO_TERRO;
+    CHECK(tama_power_fire(&t, t.babies[0].id, t0, &r) == 1);
+    CHECK(r.deaths == 1);
+    CHECK(t.baby_count == 2);
+    for (int i = 0; i < 2; i++) {
+        CHECK(t.babies[i].hp == (uint8_t)(TAMA_BABY_HP -
+                                          (TAMA_BABY_HP * TAMA_TERRO_NUM) /
+                                              TAMA_TERRO_DEN));
+    }
+    /* Sous aura, l'explosion ne touche personne, mais elle meurt quand meme. */
+    tama_state_t t2;
+    tama_state_default(&t2, 0x7D7Du, "Huit");
+    add_baby(&t2, 0x311, 9);
+    add_baby(&t2, 0x312, 10);
+    t2.babies[0].perso = TAMA_PERSO_AURA;
+    t2.babies[1].perso = TAMA_PERSO_TERRO;
+    CHECK(tama_power_fire(&t2, t2.babies[0].id, t0, &r) == 1);
+    CHECK(tama_power_fire(&t2, t2.babies[1].id, t0 + 5, &r) == -1);
+    CHECK(r.blocked == 1);
+    CHECK(r.deaths == 1);
+    CHECK(t2.baby_count == 1);
+    CHECK(t2.babies[0].hp == TAMA_BABY_HP);
+
+    /* Solaire : tout le monde revient a plein. */
+    tama_state_t h;
+    tama_state_default(&h, 0x8D8Du, "Neuf");
+    add_baby(&h, 0x401, 11);
+    add_baby(&h, 0x402, 12);
+    h.babies[0].perso = TAMA_PERSO_SOLAIRE;
+    h.babies[1].hp = 4;
+    CHECK(tama_power_fire(&h, h.babies[0].id, t0, &r) == 1);
+    CHECK(h.babies[1].hp == TAMA_BABY_HP);
+
+    /* Neutre : rien, mais le pouvoir est consomme. */
+    tama_state_t n;
+    tama_state_default(&n, 0x9E9Eu, "Dix");
+    add_baby(&n, 0x501, 13);
+    add_baby(&n, 0x502, 14);
+    n.babies[0].perso = TAMA_PERSO_NEUTRE;
+    CHECK(tama_power_fire(&n, n.babies[0].id, t0, &r) == 1);
+    CHECK(n.babies[0].used == 1);
+    CHECK(n.babies[1].hp == TAMA_BABY_HP);
+    CHECK(n.eff.kind == 0);
+
+    /* Le divorce efface l'effet en cours. */
+    tama_state_default(&a, 0x6B6Bu, "Six");
+    uint8_t mac2[6] = {0};
+    tama_marry(&a, 0x6C6Cu, "Lila", mac2, 1);
+    add_baby(&a, 0x210, 15);
+    a.babies[0].perso = TAMA_PERSO_PIRANHA;
+    CHECK(tama_power_fire(&a, a.babies[0].id, t0, &r) == 1);
+    tama_divorce(&a, t0 + 10);
+    CHECK(a.eff.kind == 0);
+    CHECK(!tama_has_baby(&a));
+
+    /* Codec : le caractere, les PV et l'effet font l'aller-retour. */
+    static uint8_t buf[TAMA_CODEC_MAX];
+    const size_t len = tama_codec_pack(&s, buf, sizeof(buf));
+    CHECK(len > 12);
+    tama_state_t q;
+    CHECK(tama_codec_unpack(buf, len, &q) == 0);
+    CHECK(q.schema == TAMA_SAVE_VERSION);
+    CHECK(q.baby_count == s.baby_count);
+    for (int i = 0; i < (int)s.baby_count; i++) {
+        CHECK(q.babies[i].perso == s.babies[i].perso);
+        CHECK(q.babies[i].hp == s.babies[i].hp);
+        CHECK(q.babies[i].used == s.babies[i].used);
+    }
+    CHECK(q.power_count == s.power_count);
+    return 0;
+}
+
 static int test_custody_and_steal(void)
 {
     tama_state_t s;
@@ -679,6 +977,8 @@ int main(void)
         {"bebe partage et codec", test_baby_shared_and_codec},
         {"relecture d'une sauvegarde v2", test_v2_migration},
         {"relecture d'une sauvegarde v3", test_v3_migration},
+        {"relecture d'une sauvegarde v4", test_v4_migration},
+        {"personnalites et pouvoirs", test_personalities},
         {"grossesse, portee et divorce", test_pregnancy_and_collection},
         {"memoire du partenaire", test_partner_memory},
         {"garde et vol", test_custody_and_steal},

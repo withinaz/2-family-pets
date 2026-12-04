@@ -19,7 +19,7 @@ code/
 │   │   ├── tama_store.c          NVS : main, bak, devid
 │   │   ├── tama_ble.c            advertising, scan, GATT client + serveur
 │   │   ├── tamagoshi_app.cpp     pages, surcouches, dessins, tâche de travail
-│   │   ├── test/                 les 1 483 vérifications
+│   │   ├── test/                 les 1 576 vérifications
 │   │   ├── tools/                GIF → C, icône 150 × 150
 │   │   ├── CMakeLists.txt
 │   │   └── README.md             mode d'emploi du composant (41 Ko)
@@ -41,6 +41,7 @@ code/
 | Objectif | Fichier |
 |---|---|
 | comprendre le jeu | [`tama_core.h`](firmware/components/tamagoshi/include/tama_core.h) |
+| comprendre les caractères et les pouvoirs | `tama_power_fire()` et `tama_power_tick()` dans [`tama_core.c`](firmware/components/tamagoshi/tama_core.c) |
 | comprendre le protocole | [`tama_msg.c`](firmware/components/tamagoshi/tama_msg.c) |
 | comprendre l'écran | [`tamagoshi_app.cpp`](firmware/components/tamagoshi/tamagoshi_app.cpp) |
 | comprendre la mémoire | [`tama_codec.c`](firmware/components/tamagoshi/tama_codec.c) |

@@ -39,7 +39,7 @@ divorce) ont été ajoutées : chaque scène coûte 190 × 190 × 2 octets × 24
 au maximum, soit **72 Ko par image**, et un firmware avec sept applications de
 base plus le compagnon dépasse vite 6 Mo.
 
-Mesure du binaire : **6 548 304 octets**, soit **~55 % de marge** sur la
+Mesure du binaire : **6 557 056 octets**, soit **~55 % de marge** sur la
 partition.
 
 ### Pourquoi des images RGB565 et pas des GIF
@@ -112,7 +112,7 @@ flowchart TB
 
 - La montre **advertise en permanence** quand l'application tourne.
 - Elle **scanne seulement à la demande** (15 s), pas en continu : c'est ce qui
-  a corrigé le bug n° 3 (recherche qui ne s'arrêtait jamais).
+  a corrigé la **recherche qui ne s'arrêtait jamais**.
 - Pour parler, elle se connecte en **central**, demande un **MTU de 247**,
   découvre le service, s'abonne à TX, puis écrit RX.
 - **Deux liens simultanés** au maximum.
@@ -191,17 +191,17 @@ graines **dans les deux sens**. Le même principe s'applique aux bébés
 | 0 | 1 | `'T'` | magie |
 | 1 | 1 | `'P'` | magie |
 | 2 | 1 | version | 1 |
-| 3 | 1 | type | 1 à 12 |
+| 3 | 1 | type | 1 à 14 |
 | 4 | 1 | accept | 0/1 |
-| 5 | 1 | flags | réservé |
+| 5 | 1 | flags | drapeaux ; le caractère pour `POWER` |
 | 6 | 4 | `src` | identifiant de la montre émettrice |
 | 10 | 4 | `seq` | numéro de demande (idempotence) |
 | 14 | 4 | `net_hash` | empreinte réseau |
 | 18 | 4 | `pet_id` | compagnon |
 | 22 | 4 | `partner_id` | montre concernée |
-| 26 | 4 | `baby_id` | bébé |
+| 26 | 4 | `baby_id` | bébé (auteur, pour `POWER`) |
 | 30 | 4 | `baby_owner` | gardien du bébé |
-| 34 | 4 | `nonce` | graine de combat |
+| 34 | 4 | `nonce` | graine de combat ; heure du pouvoir pour `POWER` |
 | 38 | 8 | `genome` | huit gènes |
 | 46 | 2 | `hp` | points de vie |
 | 48 | 2 | `atk` | attaque |
@@ -230,6 +230,30 @@ graines **dans les deux sens**. Le même principe s'applique aux bébés
 | 10 | `STEAL` | vol | bébé, nouveau gardien |
 | 11 | `STEAL_ACK` | confirmation | bébé complet |
 | 12 | `STATE` | résumé | état du couple |
+| 13 | `POWER` | pouvoir | bébé, heure de déclenchement, caractère |
+| 14 | `POWER_ACK` | acquittement | le même `nonce`, le même bébé |
+
+### Un pouvoir se rejoue, il ne se transmet pas
+
+Un `POWER` ne contient **aucun dégât** : seulement l'identifiant du bébé,
+l'heure du déclenchement (`nonce`) et le caractère (`flags`). Le destinataire
+appelle `tama_power_fire()` avec cette heure-là ; comme la fonction ne dépend
+que de la collection et de l'heure, il arrive au même état. Un `POWER` reçu deux
+fois est reconnu par `power_seq` + `power_last` et simplement acquitté.
+
+Trois garde-fous :
+
+- **l'aura ne consume pas la piranha** : `tama_power_fire()` rend `-1` sans
+  écrire `used`, donc elle pourra repartir ;
+- **le terroriste meurt même protégé** : l'aura annule les dégâts, pas
+  l'explosion ;
+- **le rattrapage est borné** : 64 coups au maximum, et un effet dont
+  l'échéance est à plus de deux durées dans le futur (horloge qui recule) est
+  effacé.
+
+Si l'autre montre est hors de portée, l'émetteur réessaie trois fois puis
+l'inscrit dans son journal ; les collections divergent jusqu'au prochain
+pouvoir. Le protocole ne rejoue pas l'histoire.
 
 ### Le décodage est défensif
 
@@ -279,8 +303,9 @@ for (int k = 0; k < s->baby_count; k++) { put_baby(&i, &s->babies[k]); }
 | v2 | `last_peer` + son nom, en fin de charge | une v1 s'arrête avant : le partenaire retenu repart à zéro, le reste est conservé |
 | v3 | `baby_count` + liste + grossesse | le bébé unique entre dans la collection, avec une teinte tirée de son génome |
 | v4 | un octet `shape` par bébé | la silhouette est attribuée à la lecture, une par bébé, teinte conservée |
+| v5 | `perso`, `hp`, `used` par bébé + l'effet en cours | le caractère est tiré du génome, les PV sont rendus pleins, le pouvoir est disponible |
 
-**Sens unique** : une fois qu'une montre a écrit en v4, un firmware antérieur
+**Sens unique** : une fois qu'une montre a écrit en v5, un firmware antérieur
 refuserait le blob (`-2`) et repartirait d'un état neuf. Pour redescendre, il
 faut effacer la mémoire.
 
@@ -288,14 +313,14 @@ faut effacer la mémoire.
 
 | Élément | Taille |
 |---|---|
-| un bébé | 42 octets + son nom (~48 octets) |
-| dix bébés | ~480 octets ajoutés au blob |
+| un bébé | 45 octets + son nom (~50 octets) |
+| dix bébés | ~500 octets ajoutés au blob |
 | tampon alloué (`TAMA_CODEC_MAX`) | 2 048 octets |
 
 Le calcul se lit dans `w_baby()` : quatre identifiants 32 bits, huit gènes, la
-génération, la date de naissance, le nom, la présence, la teinte et la
-silhouette. Dix bébés tiennent largement dans le tampon, avec de la marge pour
-les champs futurs.
+génération, la date de naissance, le nom, la présence, la teinte, la silhouette,
+le caractère, les points de vie et le pouvoir usé. Dix bébés tiennent largement
+dans le tampon, avec de la marge pour les champs futurs.
 
 ### Ce qui survit, et ce qui ne survit pas
 
@@ -306,6 +331,8 @@ les champs futurs.
 | dernier partenaire choisi | oui (v2) |
 | collection de bébés | oui (v3) |
 | grossesse en cours | oui (v3), avec échéance absolue |
+| caractère, points de vie, pouvoir usé | oui (v5) |
+| effet en cours (piranha, aura) | oui (v5) : il continue montre éteinte et se rattrape au rallumage |
 | **liste des montres trouvées** | **non** — c'est une découverte Bluetooth, la recherche repart à l'ouverture |
 
 ---
@@ -321,7 +348,7 @@ idf.py -DTAMA_CORETEST=ON build
 idf.py -p COM5 flash monitor
 ```
 
-Résultat du dernier passage : **1 483 vérifications, 0 échec**.
+Résultat du dernier passage : **1 576 vérifications, 0 échec**.
 
 | Test | Ce qu'il couvre |
 |---|---|
@@ -330,6 +357,8 @@ Résultat du dernier passage : **1 483 vérifications, 0 échec**.
 | `bebe partage et codec` | même bébé des deux côtés, aller-retour de sérialisation |
 | `relecture d'une sauvegarde v2` | migration, champs manquants |
 | `relecture d'une sauvegarde v3` | teintes conservées, silhouettes attribuées |
+| `relecture d'une sauvegarde v4` | caractère tiré du génome, PV rendus pleins |
+| `personnalites et pouvoirs` | tirage stable des cinq caractères, piranha (un bébé toutes les dix minutes, arrêt au bout de trente), aura qui annule sans consumer, terroriste qui tue 80 % et meurt, solaire qui rend les PV, neutre consommé sans effet, divorce qui efface l'effet |
 | `grossesse, portee et divorce` | échéance, horloge qui recule, dix teintes distinctes, divorce qui efface tout |
 | `memoire du partenaire` | choix persistant, relecture |
 | `garde et vol` | un seul propriétaire, transfert |
@@ -431,15 +460,15 @@ demande une version 2 du protocole, pas une refonte.
 
 | Fichier | Lignes | Rôle |
 |---|---|---|
-| `tama_core.h` | ~260 | le modèle métier, lisible d'un trait |
-| `tama_core.c` | ~700 | compagnons, couples, bébés, combats, journal |
-| `tama_msg.c` | ~175 | encodage/décodage de la trame, CRC16 |
-| `tama_codec.c` | ~400 | sauvegarde versionnée, migrations |
-| `tama_store.c` | ~180 | NVS, double copie, identité |
-| `tama_ble.c` | ~980 | advertising, scan, GATT client et serveur |
-| `tamagoshi_app.cpp` | ~3 500 | les pages, les dessins, la tâche de travail |
-| `test/test_core.c` | ~600 | les 1 483 vérifications |
+| `tama_core.h` | 353 | le modèle métier, lisible d'un trait |
+| `tama_core.c` | 1 019 | compagnons, couples, bébés, combats, journal |
+| `tama_msg.c` | 176 | encodage/décodage de la trame, CRC16 |
+| `tama_codec.c` | 468 | sauvegarde versionnée, migrations |
+| `tama_store.c` | 202 | NVS, double copie, identité |
+| `tama_ble.c` | 980 | advertising, scan, GATT client et serveur |
+| `tamagoshi_app.cpp` | 4 205 | les pages, les dessins, la tâche de travail |
+| `test/test_core.c` | 998 | les 1 576 vérifications |
 
 Le fichier le plus gros est `tamagoshi_app.cpp` : c'est là que vivent le dessin
-des silhouettes, les surcouches, la mise en page et l'orchestration. Il est
-commenté en français, section par section.
+des silhouettes et des caractères, les surcouches, la mise en page et
+l'orchestration. Il est commenté en français, section par section.

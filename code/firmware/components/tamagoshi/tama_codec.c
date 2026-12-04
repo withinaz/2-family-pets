@@ -131,10 +131,13 @@ static void w_baby(wr_t *w, const tama_baby_t *b)
     w_u8(w, b->present);
     w_u8(w, b->color);
     w_u8(w, b->shape);
+    w_u8(w, b->perso);
+    w_u8(w, b->hp);
+    w_u8(w, b->used);
 }
 
 /* look : 0 = ni teinte ni silhouette (v1/v2), 1 = teinte seule (v3),
-   2 = teinte et silhouette (v4). */
+   2 = teinte et silhouette (v4), 3 = avec caractere et points de vie (v5). */
 static void r_baby(rd_t *r, tama_baby_t *b, int look)
 {
     memset(b, 0, sizeof(*b));
@@ -151,6 +154,11 @@ static void r_baby(rd_t *r, tama_baby_t *b, int look)
     b->present = r_u8(r);
     b->color = (look >= 1) ? r_u8(r) : 0;
     b->shape = (look >= 2) ? r_u8(r) : 0;
+    if (look >= 3) {
+        b->perso = r_u8(r);
+        b->hp = r_u8(r);
+        b->used = r_u8(r);
+    }
 }
 
 static void w_bond(wr_t *w, const tama_bond_t *b)
@@ -248,6 +256,16 @@ int tama_codec_pack(const tama_state_t *s, uint8_t *buf, size_t cap)
     w_u32(&w, s->preg.due_at);
     w_baby(&w, &s->preg.baby);
 
+    /* v5 : l'effet en cours et la memoire des pouvoirs, en fin de charge pour
+       que les sauvegardes v1 a v4 se relisent en s'arretant avant. */
+    w_u8(&w, s->eff.kind);
+    w_u32(&w, s->eff.author);
+    w_u32(&w, s->eff.until);
+    w_u32(&w, s->eff.next);
+    w_u32(&w, s->power_seq);
+    w_u32(&w, s->power_last);
+    w_u32(&w, s->power_count);
+
     if (w.err) {
         return -1;
     }
@@ -308,7 +326,8 @@ int tama_codec_unpack(const uint8_t *buf, size_t len, tama_state_t *out)
             return -1;
         }
         for (int i = 0; i < (int)out->baby_count; i++) {
-            r_baby(&r, &out->babies[i], (version >= 4) ? 2 : 1);
+            r_baby(&r, &out->babies[i],
+                   (version >= 5) ? 3 : ((version >= 4) ? 2 : 1));
             out->babies[i].present = 1;
         }
         if (version < 4) {
@@ -322,6 +341,17 @@ int tama_codec_unpack(const uint8_t *buf, size_t len, tama_state_t *out)
                     tama_baby_pick_shape(out, out->babies[i].genome);
             }
             out->baby_count = total;
+        }
+        if (version < 5) {
+            /* v4 et avant : pas de caractere ni de points de vie. On tire le
+               caractere du genome (comme a la naissance) et on rend tous les
+               points de vie : un bebe d'avant n'a pas a arriver blesse. */
+            for (int i = 0; i < (int)out->baby_count; i++) {
+                out->babies[i].perso =
+                    tama_baby_pick_perso(out->babies[i].genome);
+                out->babies[i].hp = TAMA_BABY_HP;
+                out->babies[i].used = 0;
+            }
         }
     } else {
         /* v1/v2 : un bebe unique, sans teinte. On le verse dans la
@@ -337,6 +367,10 @@ int tama_codec_unpack(const uint8_t *buf, size_t len, tama_state_t *out)
                 tama_baby_pick_color(out, out->babies[0].genome);
             out->babies[0].shape =
                 tama_baby_pick_shape(out, out->babies[0].genome);
+            out->babies[0].perso =
+                tama_baby_pick_perso(out->babies[0].genome);
+            out->babies[0].hp = TAMA_BABY_HP;
+            out->babies[0].used = 0;
             out->baby_count = 1;
         }
     }
@@ -381,16 +415,35 @@ int tama_codec_unpack(const uint8_t *buf, size_t len, tama_state_t *out)
         out->preg.active = r_u8(&r);
         out->preg.started_at = r_u32(&r);
         out->preg.due_at = r_u32(&r);
-        r_baby(&r, &out->preg.baby, (version >= 4) ? 2 : 1);
+        r_baby(&r, &out->preg.baby,
+               (version >= 5) ? 3 : ((version >= 4) ? 2 : 1));
         if (version < 4 && out->preg.active) {
             /* Le bebe a naitre a droit a sa silhouette des maintenant : c'est
                elle qu'on voit dans l'oeuf, et elle ne changera plus. */
             out->preg.baby.shape =
                 tama_baby_pick_shape(out, out->preg.baby.genome);
         }
+        if (version < 5 && out->preg.active) {
+            /* Son caractere aussi est deja tire : il attend dans l'oeuf. */
+            out->preg.baby.perso =
+                tama_baby_pick_perso(out->preg.baby.genome);
+            out->preg.baby.hp = TAMA_BABY_HP;
+            out->preg.baby.used = 0;
+        }
         if (!out->preg.active) {
             memset(&out->preg, 0, sizeof(out->preg));
         }
+    }
+
+    /* v5 : l'effet en cours, tout a la fin. */
+    if (version >= 5) {
+        out->eff.kind = r_u8(&r);
+        out->eff.author = r_u32(&r);
+        out->eff.until = r_u32(&r);
+        out->eff.next = r_u32(&r);
+        out->power_seq = r_u32(&r);
+        out->power_last = r_u32(&r);
+        out->power_count = r_u32(&r);
     }
 
     if (r.err) {
@@ -406,6 +459,10 @@ int tama_codec_unpack(const uint8_t *buf, size_t len, tama_state_t *out)
     }
     if (out->bond_count > TAMA_BOND_SLOTS) {
         out->bond_count = TAMA_BOND_SLOTS;
+    }
+    /* Un effet sans bebe auteur vivant ne veut rien dire : on l'oublie. */
+    if (out->eff.kind != 0 && tama_baby_find(out, out->eff.author) < 0) {
+        memset(&out->eff, 0, sizeof(out->eff));
     }
     return 0;
 }

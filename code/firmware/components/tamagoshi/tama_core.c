@@ -331,10 +331,12 @@ void tama_divorce(tama_state_t *s, uint32_t now)
     s->active = -1;
     s->divorce_count++;
     /* Un divorce efface la vie de couple : les bebes s'en vont avec, et une
-       grossesse en cours ne va pas plus loin. */
+       grossesse en cours ne va pas plus loin. Un acharnement ou une aura en
+       cours s'arrete aussi, faute de collection a proteger. */
     memset(s->babies, 0, sizeof(s->babies));
     s->baby_count = 0;
     memset(&s->preg, 0, sizeof(s->preg));
+    tama_power_clear(s);
     tama_log_add(s, TAMA_EV_DIVORCED, partner, 0, now);
 }
 
@@ -444,6 +446,40 @@ uint8_t tama_baby_pick_shape(const tama_state_t *s,
     return pick_axis(s, start, (int)s->baby_count, 1);
 }
 
+/* Personnalite : troisieme tranche du meme hachage. Pas de contrainte
+   d'unicite — deux freres peuvent etre deux piranhas — mais une graine
+   differente de celle de la teinte et de la silhouette, sinon les caractères
+   seraient ranges dans le meme ordre que les couleurs. Comme elle se deduit du
+   genome, les deux montres trouvent la meme sans se la transmettre. */
+uint8_t tama_baby_pick_perso(const uint8_t genome[TAMA_GENOME_LEN])
+{
+    const uint32_t h = tama_fnv1a(genome, TAMA_GENOME_LEN);
+    return (uint8_t)((h >> 17) % TAMA_PERSO_COUNT + 1u);
+}
+
+static const char *const k_perso_names[TAMA_PERSO_COUNT + 1] = {
+    "", "piranha", "neutre", "terroriste", "solaire", "aura",
+};
+
+const char *tama_perso_name(uint8_t perso)
+{
+    return k_perso_names[(perso <= TAMA_PERSO_COUNT) ? perso : 0];
+}
+
+static const uint32_t k_perso_rgb[TAMA_PERSO_COUNT + 1] = {
+    0xFFFFFF,   /* aucun        */
+    0xFF3B3B,   /* piranha      */
+    0x9AA0B5,   /* neutre       */
+    0xFF7A1A,   /* terroriste   */
+    0xFFD24A,   /* solaire      */
+    0x7CE7FF,   /* aura         */
+};
+
+uint32_t tama_perso_rgb(uint8_t perso)
+{
+    return k_perso_rgb[(perso <= TAMA_PERSO_COUNT) ? perso : 0];
+}
+
 bool tama_baby_keep(tama_state_t *s, const tama_baby_t *baby)
 {
     if (baby == NULL || baby->id == 0) {
@@ -457,19 +493,31 @@ bool tama_baby_keep(tama_state_t *s, const tama_baby_t *baby)
         idx = (int)s->baby_count;
         memset(&s->babies[idx], 0, sizeof(s->babies[idx]));
     }
-    /* Teinte et silhouette sont fixees a l'entree et ne bougent plus : les
-       mettre a jour ici les remettrait a zero a chaque vol de bebe. Le tirage
-       se fait avant d'incrementer le compte, pour qu'il ne voie pas la place
-       libre qu'il est en train de remplir. */
+    /* Teinte, silhouette et caractere sont fixes a l'entree et ne bougent
+       plus : les mettre a jour ici les remettrait a zero a chaque vol de
+       bebe. Le tirage se fait avant d'incrementer le compte, pour qu'il ne
+       voie pas la place libre qu'il est en train de remplir. Les points de vie
+       suivent la meme regle : un bebe qui change de garde garde ses blessures
+       et son pouvoir intact. */
     const bool known = s->babies[idx].present != 0;
     const uint8_t color = known ? s->babies[idx].color
                                 : tama_baby_pick_color(s, baby->genome);
     const uint8_t shape = known ? s->babies[idx].shape
                                 : tama_baby_pick_shape(s, baby->genome);
+    const uint8_t perso =
+        known ? s->babies[idx].perso
+              : (baby->perso != 0 ? baby->perso
+                                  : tama_baby_pick_perso(baby->genome));
+    const uint8_t hp = known ? s->babies[idx].hp
+                             : (baby->hp != 0 ? baby->hp : TAMA_BABY_HP);
+    const uint8_t used = known ? s->babies[idx].used : 0;
     s->babies[idx] = *baby;
     s->babies[idx].present = 1;
     s->babies[idx].color = color;
     s->babies[idx].shape = shape;
+    s->babies[idx].perso = perso;
+    s->babies[idx].hp = hp;
+    s->babies[idx].used = used;
     if (!known) {
         s->baby_count = (uint8_t)(idx + 1);
     }
@@ -709,6 +757,11 @@ void tama_baby_make(tama_baby_t *out, const tama_pet_t *a, const tama_pet_t *b,
                                                                : b->generation) + 1);
     out->birthday = a->birthday;
     out->present = 1;
+    /* Le caractere est deja tire : il est ecrit dans le genome depuis sa
+       conception, et ne changera plus. Les points de vie sont pleins. */
+    out->perso = tama_baby_pick_perso(out->genome);
+    out->hp = TAMA_BABY_HP;
+    out->used = 0;
     snprintf(out->name, sizeof(out->name), "%s",
              k_baby_names[out->id % (uint32_t)(sizeof(k_baby_names) / sizeof(k_baby_names[0]))]);
 }
@@ -721,4 +774,246 @@ void tama_baby_make_sym(tama_baby_t *out, const tama_pet_t *a,
     } else {
         tama_baby_make(out, b, a, seed, owner);
     }
+}
+
+/* ------------------------------------------------------------------ */
+/* pouvoirs des bebes                                                  */
+/* ------------------------------------------------------------------ */
+
+/* Retire un bebe et tasse les suivants : la collection reste un tableau plein
+   de 0 a baby_count-1, comme partout ailleurs. */
+static void baby_remove(tama_state_t *s, int idx)
+{
+    if (idx < 0 || idx >= (int)s->baby_count) {
+        return;
+    }
+    for (int i = idx; i + 1 < (int)s->baby_count; i++) {
+        s->babies[i] = s->babies[i + 1];
+    }
+    s->baby_count = (uint8_t)(s->baby_count - 1);
+    memset(&s->babies[s->baby_count], 0, sizeof(s->babies[0]));
+}
+
+void tama_power_clear(tama_state_t *s)
+{
+    if (s == NULL) {
+        return;
+    }
+    memset(&s->eff, 0, sizeof(s->eff));
+}
+
+int tama_power_left(const tama_state_t *s, uint32_t now)
+{
+    if (s == NULL || s->eff.kind == 0 || now >= s->eff.until) {
+        return 0;
+    }
+    return (int)(s->eff.until - now);
+}
+
+bool tama_baby_can_act(const tama_state_t *s, uint32_t baby_id)
+{
+    const int idx = tama_baby_find(s, baby_id);
+    if (idx < 0) {
+        return false;
+    }
+    return s->babies[idx].hp > 0 && !s->babies[idx].used;
+}
+
+/* Premier bebe vivant autre que l'auteur : la piranha s'acharne sur lui
+   jusqu'a ce qu'il tombe, puis passe au suivant. */
+static int next_victim(const tama_state_t *s, uint32_t author)
+{
+    for (int i = 0; i < (int)s->baby_count; i++) {
+        if (s->babies[i].id == author || s->babies[i].hp == 0) {
+            continue;
+        }
+        return i;
+    }
+    return -1;
+}
+
+int tama_power_fire(tama_state_t *s, uint32_t baby_id, uint32_t at,
+                    tama_power_t *out)
+{
+    if (out != NULL) {
+        memset(out, 0, sizeof(*out));
+    }
+    if (s == NULL) {
+        return 0;
+    }
+    int idx = tama_baby_find(s, baby_id);
+    if (idx < 0) {
+        return 0;
+    }
+    tama_baby_t *b = &s->babies[idx];
+    if (b->hp == 0 || b->used) {
+        return 0;
+    }
+    if (b->perso == TAMA_PERSO_NONE) {
+        b->perso = tama_baby_pick_perso(b->genome);
+    }
+    if (out != NULL) {
+        out->fired = 1;
+        out->kind = b->perso;
+        out->author = b->id;
+    }
+
+    /* Une aura en cours annule toute attaque : la piranha ne part pas, le
+       terroriste explose dans le vide (et meurt quand meme). */
+    const bool shielded = (s->eff.kind == TAMA_PERSO_AURA && at < s->eff.until);
+
+    switch (b->perso) {
+    case TAMA_PERSO_PIRANHA:
+        if (shielded) {
+            if (out != NULL) {
+                out->blocked = 1;
+            }
+            return -1;
+        }
+        b->used = 1;
+        s->power_count++;
+        s->eff.kind = TAMA_PERSO_PIRANHA;
+        s->eff.author = b->id;
+        s->eff.until = at + TAMA_POWER_S;
+        s->eff.next = at + TAMA_PIRANHA_PERIOD_S;
+        break;
+
+    case TAMA_PERSO_AURA:
+        b->used = 1;
+        s->power_count++;
+        s->eff.kind = TAMA_PERSO_AURA;
+        s->eff.author = b->id;
+        s->eff.until = at + TAMA_POWER_S;
+        s->eff.next = 0;
+        break;
+
+    case TAMA_PERSO_SOLAIRE:
+        b->used = 1;
+        s->power_count++;
+        for (int i = 0; i < (int)s->baby_count; i++) {
+            if (s->babies[i].hp < TAMA_BABY_HP) {
+                s->babies[i].hp = TAMA_BABY_HP;
+                if (out != NULL) {
+                    out->changed = 1;
+                }
+            }
+        }
+        break;
+
+    case TAMA_PERSO_TERRO:
+        b->used = 1;
+        s->power_count++;
+        if (shielded) {
+            if (out != NULL) {
+                out->blocked = 1;
+            }
+        } else {
+            for (int i = 0; i < (int)s->baby_count; i++) {
+                if (s->babies[i].id == b->id || s->babies[i].hp == 0) {
+                    continue;
+                }
+                uint8_t dmg = (uint8_t)(((uint32_t)s->babies[i].hp *
+                                         TAMA_TERRO_NUM) / TAMA_TERRO_DEN);
+                if (dmg == 0) {
+                    dmg = 1;
+                }
+                if (dmg > s->babies[i].hp) {
+                    dmg = s->babies[i].hp;
+                }
+                s->babies[i].hp = (uint8_t)(s->babies[i].hp - dmg);
+                if (out != NULL) {
+                    out->changed = 1;
+                    if (out->victim == 0) {
+                        out->victim = s->babies[i].id;
+                    }
+                }
+            }
+        }
+        /* Elle explose : elle n'y survit pas, que les autres soient proteges
+           ou non. */
+        idx = tama_baby_find(s, b->id);
+        if (idx >= 0) {
+            baby_remove(s, idx);
+            if (out != NULL) {
+                out->deaths = (uint8_t)(out->deaths + 1);
+                out->changed = 1;
+            }
+        }
+        break;
+
+    case TAMA_PERSO_NEUTRE:
+    default:
+        /* Rien du tout : le pouvoir est parti, c'est tout. */
+        b->used = 1;
+        s->power_count++;
+        break;
+    }
+
+    if (out != NULL && out->blocked) {
+        return -1;
+    }
+    return 1;
+}
+
+int tama_power_tick(tama_state_t *s, uint32_t now, tama_power_t *out)
+{
+    if (out != NULL) {
+        memset(out, 0, sizeof(*out));
+    }
+    if (s == NULL || s->eff.kind == 0) {
+        return 0;
+    }
+
+    /* Horloge revenue loin en arriere (pile perdue, heure reglee a la main) :
+       on efface plutot que de laisser un effet qui durerait des heures. */
+    if (s->eff.until > now && s->eff.until - now > 2u * TAMA_POWER_S) {
+        tama_power_clear(s);
+        if (out != NULL) {
+            out->changed = 1;
+        }
+        return 1;
+    }
+    if (now >= s->eff.until) {
+        tama_power_clear(s);
+        if (out != NULL) {
+            out->changed = 1;
+        }
+        return 1;
+    }
+    if (s->eff.kind != TAMA_PERSO_PIRANHA) {
+        return 0;
+    }
+
+    if (out != NULL) {
+        out->kind = TAMA_PERSO_PIRANHA;
+        out->author = s->eff.author;
+    }
+    /* On rattrape tous les coups dus : la montre peut avoir dormi. Le garde
+       borne la boucle si l'horloge a saute. */
+    int guard = 0;
+    while (now >= s->eff.next && s->eff.next <= s->eff.until && guard++ < 64) {
+        const int v = next_victim(s, s->eff.author);
+        if (v < 0) {
+            s->eff.next = s->eff.until;
+            break;
+        }
+        tama_baby_t *b = &s->babies[v];
+        const uint8_t dmg = (b->hp > TAMA_PIRANHA_DMG) ? TAMA_PIRANHA_DMG
+                                                       : b->hp;
+        b->hp = (uint8_t)(b->hp - dmg);
+        if (out != NULL) {
+            out->changed = 1;
+            if (out->victim == 0) {
+                out->victim = b->id;
+            }
+        }
+        if (b->hp == 0) {
+            baby_remove(s, v);
+            if (out != NULL) {
+                out->deaths = (uint8_t)(out->deaths + 1);
+            }
+        }
+        s->eff.next += TAMA_PIRANHA_PERIOD_S;
+    }
+    return (out != NULL && out->changed) ? 1 : 0;
 }

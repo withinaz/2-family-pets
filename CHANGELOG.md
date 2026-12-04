@@ -5,6 +5,36 @@ le lecteur** ; le détail technique est dans [`docs/05-bugs.md`](docs/05-bugs.md
 
 ---
 
+## v0.17 — 2026-12-04 · Les bébés ont un caractère
+
+**Le jalon.** Chaque bébé reçoit, à sa conception, **un caractère** tiré de son
+génome — piranha, neutre, terroriste, solaire ou aura — révélé à la naissance et
+activé en touchant sa vignette. Cinq pouvoirs, **un seul usage**.
+
+- **30 points de vie** par bébé : barre sur la vignette (verte, jaune, rouge),
+  fiche détaillée au doigt (caractère, PV, bouton **Activer**).
+- **piranha** : −3 PV par minute au premier bébé vivant, pendant 30 minutes ;
+  **terroriste** : −80 % à tous les autres, et meurt ; **solaire** : rend 30 PV à
+  toute la collection ; **aura** : protège la collection 30 minutes ; **neutre** :
+  rien du tout.
+- **Piranha et terroriste redemandent confirmation.** Un seul effet à la fois ;
+  une aura annule une piranha **sans la consumer**.
+- **Cinq animations dessinées** (mâchoire, trois points, explosion, soleil,
+  anneaux) : zéro octet de flash.
+- Le pouvoir est **rejoué** par le BLE à l'heure du déclenchement, pas transmis :
+  la montre qui le reçoit arrive au même état. Un pouvoir reçu deux fois est
+  reconnu et simplement acquitté.
+- **La piranha continue montre éteinte** et se rattrape au rallumage, avec un
+  rattrapage borné.
+- Sauvegarde **v5** (`perso`, `hp`, `used` par bébé + l'effet en cours), migration
+  v4 automatique : caractère tiré du génome, PV rendus pleins.
+- **1 576 vérifications, 0 échec**, dont `personnalites et pouvoirs` et la
+  relecture d'une sauvegarde v4.
+
+**Publication du dépôt** : développement mené sur la branche
+`v0.17-personnalites`, trois nouvelles maquettes (fiche, pouvoir, planche des
+caractères), documentation et feuille de route mises à jour.
+
 ## v0.16 — 2026-12-02 · Dix silhouettes
 
 **Le jalon.** Chaque bébé a désormais **sa forme** en plus de sa teinte : rond,

@@ -272,7 +272,7 @@ static void autotest_press_back(lv_timer_t *t)
 #endif /* XZ_AUTOTEST_BACK */
 #endif
 
-#if defined(XZ_SNAPSHOT) || defined(XZ_ICONSNAP) || defined(XZ_MUSSNAP) || defined(XZ_FIGHTSNAP) || defined(XZ_TAMASNAP) || defined(XZ_BABYSNAP)
+#if defined(XZ_SNAPSHOT) || defined(XZ_ICONSNAP) || defined(XZ_MUSSNAP) || defined(XZ_FIGHTSNAP) || defined(XZ_TAMASNAP) || defined(XZ_BABYSNAP) || defined(XZ_POWERSNAP)
 /* ------------------------------------------------------------------ */
 /* Capture d'ecran de diagnostic : rend l'ecran dans un buffer LVGL et
    l'envoie en base64 sur le port serie (voir tools/snap.py).            */
@@ -356,7 +356,7 @@ static void tamasnap_task(void *arg)
 }
 #endif
 
-#ifdef XZ_BABYSNAP
+#if defined(XZ_BABYSNAP) || defined(XZ_POWERSNAP)
 /* Capture recadree, a l'echelle 1:1 : le transfert complet de l'ecran prend
    une minute a 115200 bauds, alors qu'une bande de 250 lignes suffit a juger
    un dessin de 48 px. */
@@ -519,6 +519,97 @@ static void babysnap_task(void *arg)
     vTaskDelete(nullptr);
 }
 #endif
+
+#ifdef XZ_POWERSNAP
+/* Banc des pouvoirs : ouvre la collection, ouvre la fiche du premier bebe,
+   declenche son pouvoir, et capture les deux cartes. A associer a
+   XZ_AUTOTEST XZ_AUTOTEST_PAGE=6. */
+static lv_obj_t *powersnap_cell_rec(lv_obj_t *o, int nth, int *seen)
+{
+    const uint32_t n = lv_obj_get_child_count(o);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *c = lv_obj_get_child(o, i);
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_CLICKABLE) &&
+            lv_obj_get_height(c) == 80 &&
+            lv_obj_get_user_data(c) != nullptr) {
+            if ((*seen)++ == nth) {
+                return c;
+            }
+        }
+        lv_obj_t *r = powersnap_cell_rec(c, nth, seen);
+        if (r != nullptr) {
+            return r;
+        }
+    }
+    return nullptr;
+}
+
+static lv_obj_t *powersnap_cell(int nth)
+{
+    int seen = 0;
+    return powersnap_cell_rec(lv_scr_act(), nth, &seen);
+}
+
+static void powersnap_task(void *arg)
+{
+    (void)arg;
+    const TickType_t t0 = xTaskGetTickCount();
+#define PW_WAIT_MS(ms)                                                        \
+    do {                                                                      \
+        while ((xTaskGetTickCount() - t0) < pdMS_TO_TICKS(ms)) {               \
+            vTaskDelay(pdMS_TO_TICKS(100));                                    \
+        }                                                                     \
+    } while (0)
+
+    PW_WAIT_MS(14000);
+    bsp_display_lock(0);
+    babysnap_tap(5);                 /* la tuile « Bebes » */
+    bsp_display_unlock();
+
+    PW_WAIT_MS(16000);
+    bsp_display_lock(0);
+    lv_obj_t *c0 = powersnap_cell(0);
+    if (c0 != nullptr) {
+        ESP_LOGI("AUTOTEST", "pouvoirs : vignette %08X",
+                 (unsigned)(uintptr_t)lv_obj_get_user_data(c0));
+        lv_obj_send_event(c0, LV_EVENT_CLICKED, nullptr);
+    } else {
+        ESP_LOGE("AUTOTEST", "pouvoirs : aucune vignette");
+    }
+    bsp_display_unlock();
+
+    /* La fiche : silhouette, nom, caractere, points de vie. */
+    PW_WAIT_MS(18000);
+    bsp_display_lock(0);
+    snap_crop("P1", 35, 40, 340, 330);
+    lv_obj_t *act = babysnap_text(lv_scr_act(), "Activer");
+    if (act != nullptr) {
+        lv_obj_send_event(act, LV_EVENT_CLICKED, nullptr);
+    } else {
+        ESP_LOGE("AUTOTEST", "pouvoirs : « Activer » introuvable");
+    }
+    bsp_display_unlock();
+
+    /* Juste apres le declenchement : l'animation bat encore. */
+    vTaskDelay(pdMS_TO_TICKS(320));
+    bsp_display_lock(0);
+    snap_crop("P2", 35, 40, 340, 330);
+    bsp_display_unlock();
+
+    PW_WAIT_MS(44000);
+    bsp_display_lock(0);
+    lv_obj_t *close = babysnap_text(lv_scr_act(), "Fermer");
+    if (close != nullptr) {
+        lv_obj_send_event(close, LV_EVENT_CLICKED, nullptr);
+    }
+    snap_crop("P3", 0, 120, 410, 200);
+    bsp_display_unlock();
+
+    ESP_LOGI("AUTOTEST", "banc pouvoirs : termine");
+#undef PW_WAIT_MS
+    vTaskDelete(nullptr);
+}
+#endif /* XZ_POWERSNAP */
 
 #ifdef XZ_FIGHTSNAP
 /* Banc de l'app Fight : trois captures (repos, impact, vainqueur).
@@ -1107,6 +1198,9 @@ extern "C" void app_main(void)
 #endif
 #ifdef XZ_BABYSNAP
     xTaskCreate(babysnap_task, "baby_snap", 8192, nullptr, 3, nullptr);
+#endif
+#ifdef XZ_POWERSNAP
+    xTaskCreate(powersnap_task, "power_snap", 8192, nullptr, 3, nullptr);
 #endif
 
 #ifdef XZ_LAYERDIAG

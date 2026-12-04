@@ -4,16 +4,16 @@
 
 **Deux montres. Deux compagnons. Une histoire qui se souvient.**
 
-Rencontre, mariage, dispute, bébés, divorce — deux créatures vivent une relation
+Rencontre, mariage, dispute, bébés à caractère, divorce — deux créatures vivent une relation
 qui s'écrit dans le temps, sans serveur, sans compte et sans abonnement.
 
 [![Statut](https://img.shields.io/badge/statut-prototype%20avanc%C3%A9-FF6FA8?style=flat-square)](docs/06-feuille-de-route.md)
 [![Plateforme](https://img.shields.io/badge/ESP32--S3-ESP--IDF%205.5.1-4FA3FF?style=flat-square)](docs/03-technique.md)
 [![Interface](https://img.shields.io/badge/LVGL-9.3-39E0C8?style=flat-square)](docs/03-technique.md)
 [![Transport](https://img.shields.io/badge/BLE-NimBLE-9B7BFF?style=flat-square)](docs/03-technique.md)
-[![Tests](https://img.shields.io/badge/tests-1%20483%20v%C3%A9rifications-4BE08A?style=flat-square)](docs/03-technique.md#les-tests)
+[![Tests](https://img.shields.io/badge/tests-1%20576%20v%C3%A9rifications-4BE08A?style=flat-square)](docs/03-technique.md#les-tests)
 
-<img src="docs/img/duo.png" alt="Deux montres : Maki et Sushi, mariés, quatre bébés" width="100%">
+<img src="docs/img/duo.png" alt="Deux montres : Maki et Sushi, mariés, quatre bébés à caractère" width="100%">
 
 </div>
 
@@ -30,7 +30,7 @@ y compris quand on éteint la montre.
 |---|---|
 | **Le produit** | une paire de montres à écran AMOLED, deux compagnons, une relation persistante |
 | **La promesse** | un objet affectif à deux, qui vit sans téléphone, sans cloud et sans compte |
-| **Ce qui existe** | firmware complet, six actions, collection de dix bébés, studio de personnalisation, 1 483 vérifications automatiques |
+| **Ce qui existe** | firmware complet, six actions, collection de dix bébés à caractère, studio de personnalisation, 1 576 vérifications automatiques |
 | **Ce qui reste** | boîtier, autonomie, appairage sécurisé, industrialisation — voir la [feuille de route](docs/06-feuille-de-route.md) |
 
 > **Ce dépôt** est la présentation technique du projet : le produit, les écrans,
@@ -45,6 +45,7 @@ y compris quand on éteint la montre.
 - [Le produit](#le-produit)
 - [L'expérience](#lexpérience)
 - [La collection](#la-collection)
+- [Les personnalités](#les-personnalités)
 - [Les six actions](#les-six-actions)
 - [Sous le capot](#sous-le-capot)
 - [Les bugs, et ce qu'ils ont appris](#les-bugs-et-ce-quils-ont-appris)
@@ -146,7 +147,7 @@ Les tuiles sont réparties en deux bandeaux : **en haut** chercher et marier,
 ouvre aussi la collection.
 
 <div align="center">
-<img src="docs/img/ecran-bebes.png" alt="Page Bébés : bouton Faire un bébé, collection de quatre bébés" width="360">
+<img src="docs/img/ecran-bebes.png" alt="Page Bébés : bouton Faire un bébé, quatre bébés avec leur caractère et leur barre de vie" width="360">
 <img src="docs/img/ecran-mariage.png" alt="Demande en mariage : la scène et les deux boutons" width="360">
 </div>
 
@@ -155,9 +156,9 @@ ouvre aussi la collection.
 ## La collection
 
 C'est la partie la plus récente, et la plus « collectionnable ». Chaque couple
-peut avoir jusqu'à **dix bébés**. Chacun reçoit **une silhouette** et **une
-teinte**, toutes deux tirées de son génome puis décalées si elles sont déjà
-prises dans la maison.
+peut avoir jusqu'à **dix bébés**. Chacun reçoit **une silhouette**, **une
+teinte** et **un caractère**, tirés de son génome puis décalés si les deux
+premiers sont déjà pris dans la maison.
 
 <img src="docs/img/bebes-dix.png" alt="Les dix silhouettes et les dix teintes" width="100%">
 
@@ -170,8 +171,9 @@ Ce n'est pas un tirage indépendant : c'est une garantie de variété.
 | **Une heure de grossesse** | entre « Faire un bebe » et la naissance ; l'œuf porte la couleur du bébé à venir |
 | **Le bébé est tiré à la demande** | les deux montres calculent le même génome, le même nom, la même échéance |
 | **Échéance absolue** | une montre éteinte accouche au rallumage, une heure plus tard, toute seule |
-| **Survit à l'extinction** | sauvegarde versionnée en mémoire flash (v4) ; dix bébés tiennent dans moins d'un kilooctet |
-| **Le divorce efface tout** | bébés et grossesse compris : c'est la règle du jeu, pas un accident |
+| **Survit à l'extinction** | sauvegarde versionnée en mémoire flash (v5) ; dix bébés tiennent dans moins d'un kilooctet |
+| **30 points de vie** | chaque bébé a une barre de vie, et un pouvoir qui ne part qu'une fois |
+| **Le divorce efface tout** | bébés, grossesse et effets compris : c'est la règle du jeu, pas un accident |
 
 <div align="center">
 <img src="docs/img/ecran-bebes-grossesse.png" alt="Compte à rebours de grossesse et collection" width="360">
@@ -190,6 +192,66 @@ forme, sinon les yeux du triangle ou de la goutte déborderaient de la silhouett
 
 ---
 
+## Les personnalités
+
+Chaque bébé reçoit **un caractère** à sa conception, tiré de son génome — donc
+le même sur les deux montres, sans avoir à le transmettre. Il se **révèle à la
+naissance** et ne change plus. Toucher sa vignette ouvre sa **fiche** : on y
+lit son caractère, ses points de vie, et un bouton **Activer**.
+
+<img src="docs/img/personnalites.png" alt="Les cinq caractères : piranha, neutre, terroriste, solaire, aura" width="100%">
+
+| Caractère | Signe | Pouvoir | Durée |
+|---|---|---|---|
+| **piranha** | une mâchoire | retire 3 PV par minute au premier bébé vivant ; chaque bébé tombe en 10 min | 30 min |
+| **neutre** | trois points | ne fait rien du tout | instantané |
+| **terroriste** | une explosion | −80 % des PV à tous les autres, **et elle meurt** | instantané |
+| **solaire** | un soleil | remet toute la collection à 30 PV | instantané |
+| **aura** | deux anneaux | protège la collection de toute attaque | 30 min |
+
+<div align="center">
+<img src="docs/img/ecran-bebe.png" alt="Fiche d'un bébé : caractère, points de vie, bouton Activer" width="330">
+<img src="docs/img/ecran-pouvoir.png" alt="Résultat d'un pouvoir : l'explosion du terroriste" width="330">
+</div>
+
+### Les règles
+
+- **Un pouvoir ne part qu'une fois.** Le signe reste sur la vignette, mais
+  s'estompe ; la fiche dit « Son pouvoir a deja servi » et le bouton disparaît.
+- **Piranha et terroriste redemandent confirmation** : « il n'y a pas de retour
+  en arrière ». Les trois autres partent au premier appui.
+- **Un seul effet à la fois.** Une aura en cours **annule** une piranha — qui ne
+  se consume pas et pourra repartir plus tard. Le terroriste explose quand même,
+  mais ne touche personne.
+- **La piranha continue montre éteinte.** Au rallumage, elle rattrape tous les
+  coups dus d'un seul élan, avant d'afficher la collection.
+- **Un bébé mort disparaît** : son emplacement se libère, une naissance peut le
+  reprendre.
+- **Le divorce efface tout** : bébés, grossesse, effets en cours.
+
+### Le pouvoir est rejoué, pas transmis
+
+Un message `POWER` ne transporte que **l'identifiant du bébé** et **l'heure du
+déclenchement**. La montre qui le reçoit appelle la même fonction, avec cette
+heure-là : elle arrive au même résultat sans qu'on lui envoie les dégâts. Les
+dégâts sont calculés à partir de l'heure du déclenchement, jamais de l'heure
+courante — une horloge qui retarde de quelques secondes ne change rien. Un
+`POWER` reçu deux fois est reconnu et simplement acquitté.
+
+> **Limite assumée** : si l'autre montre est hors de portée au moment du
+> pouvoir, l'émetteur réessaie trois fois puis l'inscrit dans son journal ; les
+> deux collections divergent alors jusqu'au prochain pouvoir. Le protocole ne
+> rejoue pas l'histoire.
+
+### Cinq animations, zéro image
+
+Chaque pouvoir a sa **petite animation dessinée** : la mâchoire qui se referme,
+les trois « z » du neutre, l'explosion, le soleil, les anneaux de l'aura.
+Quelques objets LVGL, aucun octet de flash — la même logique que les silhouettes
+et les visages.
+
+---
+
 ## Les six actions
 
 Toutes les actions passent par le même principe : **l'autre montre doit
@@ -202,7 +264,7 @@ des deux côtés, à toutes les étapes : un écran ne reste jamais sans issue.
 | **Marier** | un partenaire choisi, célibataire | la montre joue son animation de mariage, envoie la demande ; l'autre joue la sienne et doit toucher « J'accepte » (25 s) ; les deux affichent « Maries ! » |
 | **Battre** | un partenaire choisi | la montre joue son animation de combat, envoie le défi ; l'autre doit accepter ; échange de nonces, simulation déterministe, même verdict des deux côtés (vainqueur, PV restants) |
 | **Divorcer** | aucun | la montre joue son animation de divorce, prévient l'autre (qui joue la sienne), puis efface la mémoire du couple des deux côtés |
-| **Bébés** | marié, pas déjà enceinte, moins de dix bébés | ouvre la collection ; « Faire un bebe » ouvre une grossesse d'une heure, menée par les deux montres |
+| **Bébés** | marié, pas déjà enceinte, moins de dix bébés | ouvre la collection ; une vignette ouvre la fiche du bébé (caractère, PV, **Activer**) ; « Faire un bebe » ouvre une grossesse d'une heure, menée par les deux montres |
 | **Vol de bébé** | gagner un combat contre la montre qui garde son bébé | le bébé change de garde ; les deux montres le savent |
 
 ### Le mariage, étape par étape
@@ -290,8 +352,13 @@ réassemblage, pas d'état partagé.
 | Nom | 58–69 | douze octets, UTF-8 tronqué proprement |
 | Contrôle | 70–71 | CRC16 sur les 70 premiers octets |
 
-Douze types de messages : `HELLO`, `MARRY_REQ/ACK`, `FIGHT_REQ/ACK`,
-`DIVORCE/ACK`, `BABY_REQ/ACK`, `STEAL/ACK`, `STATE`.
+Quatorze types de messages : `HELLO`, `MARRY_REQ/ACK`, `FIGHT_REQ/ACK`,
+`DIVORCE/ACK`, `BABY_REQ/ACK`, `STEAL/ACK`, `STATE`, `POWER/ACK`.
+
+Un `POWER` transporte l'identifiant du bébé, l'heure du déclenchement et le
+caractère — **pas les dégâts**. La montre qui le reçoit rejoue le même pouvoir à
+la même heure et arrive au même état. Un pouvoir reçu deux fois est reconnu
+(`power_seq` + `power_last`) et simplement acquitté.
 
 **Le déterminisme est une décision de conception, pas un détail.** Les deux
 montres doivent trouver le même vainqueur et le même bébé. Elles partagent une
@@ -312,8 +379,9 @@ Trois clés dans la NVS, namespace `tama` :
 
 La sérialisation est **explicite, champ par champ** — jamais un `memcpy` de la
 structure. C'est ce qui permet de relire une sauvegarde ancienne sans la casser :
-une sauvegarde v1, v2 ou v3 se relit en v4, les teintes sont conservées, les
-silhouettes sont attribuées à la lecture.
+une sauvegarde v1 à v4 se relit en v5 : les teintes et les silhouettes sont
+conservées, le caractère est tiré du génome et les points de vie sont rendus
+pleins.
 
 | Version | Apport | Migration |
 |---|---|---|
@@ -321,9 +389,10 @@ silhouettes sont attribuées à la lecture.
 | v2 | dernier partenaire choisi | champs ajoutés en fin de charge |
 | v3 | collection de dix bébés + grossesse | le bébé unique entre dans la collection |
 | v4 | une silhouette par bébé | silhouette attribuée à la lecture, teinte conservée |
+| v5 | caractère, points de vie, pouvoir usé, effet en cours | caractère tiré du génome, PV pleins, pouvoir disponible |
 
-Un bébé coûte **42 octets plus son nom** (~48 octets en pratique) : dix bébés
-ajoutent donc environ **480 octets** au blob. Le tampon de sérialisation fait
+Un bébé coûte **45 octets plus son nom** (~50 octets en pratique) : dix bébés
+ajoutent donc environ **500 octets** au blob. Le tampon de sérialisation fait
 2 048 octets, ce qui laisse de la marge pour la collection complète et les
 champs à venir.
 
@@ -332,10 +401,10 @@ champs à venir.
 | Ressource | Valeur |
 |---|---|
 | Partition application | 14 Mo (`0xE00000`) |
-| Binaire compilé | **6 548 304 octets** (~6,25 Mo) |
+| Binaire compilé | **6 557 056 octets** (~6,25 Mo) |
 | Marge libre | **~55 %** |
 | Une image d'animation | 190 × 190 RGB565, 60 ms/image, **72 Ko** |
-| Collection de dix bébés | **≈ 480 octets** (dessinés, pas imageés) |
+| Collection de dix bébés | **≈ 500 octets** (dessinés, pas imageés) |
 
 Les silhouettes dessinées ne sont pas qu'une élégance : à 72 Ko l'image, dix
 bébés animés ne tiendraient pas dans la flash. Le dessin est la seule manière
@@ -363,8 +432,9 @@ idf.py -p COM5 flash monitor
 [ ok ] garde et vol
 [ ok ] determinisme du combat
 [ ok ] messages
+[ ok ] personnalites et pouvoirs
 [ ok ] journal circulaire
-1483 verifications, 0 test(s) en echec
+1576 verifications, 0 test(s) en echec
 ```
 
 Ce qui n'est **pas** testable sans les montres : la pile Bluetooth réelle, la
@@ -396,6 +466,22 @@ cause, correctif, preuve) est dans **[docs/05-bugs.md](docs/05-bugs.md)**.
 > couches tactiles. Les corriger a consisté, à chaque fois, à rendre l'ordre
 > explicite et à le journaliser pour pouvoir le prouver.
 
+### Trois pièges propres aux pouvoirs (v0.17)
+
+Cette fonctionnalité n'a pas provoqué de plantage, mais elle a trois pièges de
+conception qui méritent d'être écrits :
+
+1. **Une aura qui bloque ne consume pas la piranha.** Si elle partait quand
+   même, le joueur perdrait son unique pouvoir pour rien : le code rend `-1`
+   sans écrire `used`, et la piranha pourra repartir plus tard.
+2. **Le terroriste meurt même protégé.** L'aura annule les dégâts, pas
+   l'explosion : il disparaît et son pouvoir est consommé. C'est une règle de
+   jeu, pas un oubli — mais elle doit être dite.
+3. **Un rattrapage doit être borné.** La piranha rattrape tous les coups dus
+   après une extinction ; si l'horloge a sauté, la boucle est plafonnée à 64
+   coups et un effet absurdement lointain est effacé, au lieu de durer des
+   heures.
+
 ---
 
 ## Les preuves
@@ -403,19 +489,23 @@ cause, correctif, preuve) est dans **[docs/05-bugs.md](docs/05-bugs.md)**.
 Le prototype n'est pas une maquette. Ce qui a été mesuré sur la montre :
 
 ```
-TAMA: etat v4 charge (main), seq 6, pet 0258CE0B
+TAMA: demarrage precedent : allumage (1)
 TAMA: 1 couple(s), partenaire retenu 191F4E80 «Sushi»
-TAMA: grossesse : Miette (garde 191F4E80) naitra dans 2454 s (40 min)
-TAMA: collection : 0 / 10 bebe(s)
+TAMA: collection : 2 / 10 bebe(s)
+TAMA: effet en cours : piranha, 1720 s restantes
+TAMA: compte a rebours : Bebe dans 42 min (2454 s)
 TAMA/BLE: advertising
 ```
+
+Ces lignes sont les **formats réellement produits** par le firmware ; elles
+disent l'état, l'effet en cours et le compte à rebours.
 
 | Preuve | Valeur |
 |---|---|
 | Compilation | ESP-IDF 5.5.1, LVGL 9.3, `-Og` (jamais `-O2` sur le `main`) |
-| Binaire | 6 548 304 octets, partition de 14 Mo, ~55 % libres |
-| Tests du cœur | **1 483 vérifications, 0 échec**, exécutées sur la montre |
-| Sauvegarde | v4, relecture v2 et v3 vérifiée sur cible |
+| Binaire | 6 557 056 octets, partition de 14 Mo, ~55 % libres |
+| Tests du cœur | **1 576 vérifications, 0 échec**, exécutées sur la montre |
+| Sauvegarde | v5, relecture v2, v3 et v4 vérifiée sur cible |
 | Bluetooth | service privé, MTU 247, 72 octets par message, 2 liens |
 | Écran | 410 × 502, animation 60 ms/image, 0 erreur SPI après correctifs |
 | Dalle | transferts 8 Ko, tampons LVGL 50 lignes |
@@ -460,9 +550,10 @@ l'autre en texte.
 - [x] Six actions, surcouches d'action, « Fermer » des deux côtés
 - [x] Bluetooth : découverte, mariage, combat, divorce, bébé, vol
 - [x] Collection de dix bébés, dix silhouettes, dix teintes, grossesse d'une heure
-- [x] Persistance v4, migrations v1 → v4, divorce qui efface tout
+- [x] **Caractères, 30 points de vie et cinq pouvoirs** (v0.17), un seul usage
+- [x] Persistance v5, migrations v1 → v5, divorce qui efface tout
 - [x] Studio de personnalisation et atelier de compilation
-- [x] 1 483 vérifications automatiques, exécutées sur la montre
+- [x] 1 576 vérifications automatiques, exécutées sur la montre
 
 ### Ce qui reste à faire
 
@@ -474,6 +565,9 @@ l'autre en texte.
 | **Campagne à deux montres** | rejouer mariage, combat, bébé, vol sur une paire fraîchement flashée, journal en main | en cours |
 | **Industrialisation** | test de production, gravure des identifiants, garantie | à planifier |
 | **Application compagnon** (option) | pas nécessaire au jeu ; utile pour la sauvegarde et la mise à jour | à décider |
+| **Équilibrage des pouvoirs** | cinq caractères, un seul usage : il faut jouer pour calibrer | à tester |
+| **Indicateur d'effet** | la piranha et l'aura ne s'affichent aujourd'hui que dans le journal | à concevoir |
+| **Divergence hors portée** | un `POWER` non reçu laisse les deux collections différentes | assumé, à documenter |
 
 ### Les limites, dites franchement
 
@@ -489,6 +583,12 @@ l'autre en texte.
   l'ASCII) ; l'accentuation complète est un travail de police à prévoir.
 - **Une seule montre branchée à la fois** en développement : les deux montres ne
   peuvent pas être flashées simultanément.
+- **L'effet en cours n'a pas d'indicateur à l'écran** : il est dans le journal
+  (`effet en cours : piranha, 1720 s restantes`). Un compteur visible est à
+  concevoir.
+- **Un pouvoir non reçu par l'autre montre** laisse les deux collections
+  divergentes jusqu'au prochain pouvoir. C'est la limite assumée du « rejouer
+  plutôt que transmettre ».
 
 ---
 
@@ -506,7 +606,7 @@ code/
 │   │   ├── tama_store.c          NVS : main, bak, devid
 │   │   ├── tama_ble.c            advertising, scan, GATT client + serveur
 │   │   ├── tamagoshi_app.cpp     les pages, les surcouches, la tâche de travail
-│   │   ├── test/test_core.c      les 1 483 vérifications
+│   │   ├── test/test_core.c      les 1 576 vérifications
 │   │   └── README.md             mode d'emploi du composant (41 Ko)
 │   ├── main/                     branchement dans le lanceur de la montre
 │   ├── patches/                  correctif documenté du pilote d'écran
@@ -537,15 +637,17 @@ mise à jour :
 
 1. met à jour la documentation et les images si nécessaire ;
 2. incrémente `VERSION` et `CHANGELOG.md` ;
-3. crée un commit daté et un tag `vX.Y.Z` ;
-4. pousse sur `main`.
+3. pour un **développement important**, travaille sur une branche `vX.Y-sujet`,
+   puis la fusionne dans `main` ;
+4. crée un commit daté et un tag `vX.Y.Z`, et pousse le tout.
 
 La procédure exacte, la politique de tags et la routine de publication sont
 décrites dans **[docs/07-versionner.md](docs/07-versionner.md)**.
 
 | Version | Date | Jalon |
 |---|---|---|
-| **v0.16** | 2026-12-02 | dix silhouettes de bébés, sauvegarde v4 |
+| **v0.17** | 2026-12-04 | caractères, points de vie et pouvoirs des bébés |
+| v0.16 | 2026-12-02 | dix silhouettes de bébés, sauvegarde v4 |
 | v0.15 | 2026-12-02 | compte à rebours des deux côtés, bouton retour |
 | v0.14 | 2026-12-02 | collection de dix bébés, grossesse d'une heure |
 | v0.12 | 2026-11-28 | mariage et combat deviennent des scènes |

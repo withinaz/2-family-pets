@@ -2,7 +2,8 @@
 
 > Un prototype se juge autant à ce qui a cassé qu'à ce qui marche. Chaque bug
 > ci-dessous a un **symptôme**, une **mesure**, une **cause**, un **correctif**
-> et une **preuve**. Les numéros sont ceux cités dans le README.
+> et une **preuve**. Les numéros sont propres à ce document ; le README en
+> résume neuf dans un tableau.
 
 ---
 
@@ -387,7 +388,7 @@ chose qui n'existe pas (on ne rétrograde pas un blob : on relit un ancien).
   à la main (les champs v2, dans l'ordre v2).
 
 **Preuve.** `relecture d'une sauvegarde v2` et `relecture d'une sauvegarde v3`
-passent ; 1 483 vérifications, 0 échec.
+passent, ainsi que la relecture d'une sauvegarde v2.
 
 **Leçon.** Un test qui échoue peut avoir raison contre le code **et** contre
 lui-même. Il faut se demander si le test décrit un cas réel.
@@ -428,6 +429,36 @@ confiance à tort.
 | Le divorce laissait les bébés | oubli de la collection | le divorce efface **bébés et grossesse** |
 | Un `-O2` sur `main` gelait le système | optimisation du moteur audio | rester en `-Og` ; la marge se gagne autrement |
 | Le WiFi réessayait en boucle et volait la radio | boucle de reconnexion | une seule tentative, le BLE ne dépend pas du WiFi |
+
+---
+
+## 17. Les pièges des pouvoirs (v0.17)
+
+La v0.17 n'a pas provoqué de plantage, mais elle a demandé **trois décisions**
+qui ressemblent à des bugs quand on les découvre. Elles sont écrites ici parce
+qu'elles sont faciles à casser en refactorant.
+
+**Une aura qui bloque ne doit pas consumer l'attaquante.** Si la piranha partait
+quand même, le joueur perdrait son unique pouvoir pour rien. `tama_power_fire()`
+rend `-1` **sans écrire `used`** : la piranha pourra repartir après les trente
+minutes de protection. C'est une ligne de code, et c'est toute la différence
+entre « protégé » et « puni ».
+
+**Le terroriste meurt même protégé.** L'aura annule les dégâts, pas l'explosion :
+il disparaît, son pouvoir est consommé, et la carte de résultat dit « Une aura a
+tout absorbe ». C'est une règle de jeu assumée — mais elle doit être testée,
+sinon un refactor « symétrique » la ferait disparaître.
+
+**Un rattrapage doit être borné.** La piranha continue montre éteinte et
+rattrape tous les coups dus au rallumage. La boucle est plafonnée à **64 coups**,
+et un effet dont l'échéance est à plus de deux durées dans le futur (horloge
+revenue en arrière) est **effacé** au lieu de durer des heures. Sans ce garde,
+une horloge qui saute peut vider la collection d'un coup.
+
+> **Et un piège de protocole** : un `POWER` reçu deux fois ne doit pas frapper
+> deux fois. La montre compare `power_seq` et `power_last` avant d'appliquer, et
+> se contente d'acquitter. C'est le même principe que l'idempotence du bébé
+> (bug n° 11), appliqué à un effet dans le temps.
 
 ---
 

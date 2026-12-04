@@ -552,6 +552,100 @@ static void draw_egg(lv_obj_t *parent, int x, int y, int w, int h, uint32_t col)
     lv_obj_set_style_bg_opa(sh, LV_OPA_50, 0);
 }
 
+/* ------------------------------------------------------------------ */
+/* caracteres : cinq signes dessines au trait                          */
+/* ------------------------------------------------------------------ */
+/* Un signe par caractere, dans un carre de `d` pixels. Assez simple pour
+   tenir dans une vignette de 18 px, assez distinct pour se lire d'un coup
+   d'oeil : la machoire du piranha, les trois points du neutre, l'explosion du
+   terroriste, le soleil, et les anneaux de l'aura. Tout est fait de ronds et
+   de carres : rien a charger, et chaque signe a ses propres objets (pas de
+   tableau de points partage entre deux vignettes). */
+static void draw_perso_glyph(lv_obj_t *parent, int x, int y, int d,
+                             uint8_t perso)
+{
+    const uint32_t col = tama_perso_rgb(perso);
+    const int c = d / 2;
+
+    switch (perso) {
+    case TAMA_PERSO_PIRANHA: {
+        /* Une machoire ouverte : un arc qui mange les trois quarts du cercle,
+           et un oeil au milieu. */
+        lv_obj_t *a = lv_arc_create(parent);
+        lv_obj_set_pos(a, x, y);
+        lv_obj_set_size(a, d, d);
+        lv_obj_remove_style(a, NULL, LV_PART_KNOB);
+        lv_obj_set_style_arc_opa(a, LV_OPA_TRANSP, LV_PART_INDICATOR);
+        lv_obj_set_style_arc_width(a, (d >= 14) ? 3 : 2, LV_PART_MAIN);
+        lv_obj_set_style_arc_color(a, lv_color_hex(col), LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(a, LV_OPA_TRANSP, LV_PART_MAIN);
+        lv_obj_remove_flag(a, LV_OBJ_FLAG_CLICKABLE);
+        lv_arc_set_bg_angles(a, 40, 320);
+        mk_box(parent, x + c + c / 3, y + c / 2, 2, 2, col, 1);
+        break;
+    }
+    case TAMA_PERSO_NEUTRE:
+        /* Trois points : « il ne fait rien », et il le dit. */
+        mk_box(parent, x + 1, y + c - 1, 2, 2, col, 1);
+        mk_box(parent, x + c - 1, y + c - 1, 2, 2, col, 1);
+        mk_box(parent, x + d - 3, y + c - 1, 2, 2, col, 1);
+        break;
+    case TAMA_PERSO_TERRO:
+        /* Le coeur de l'explosion, et quatre eclats autour. */
+        mk_box(parent, x + c - 3, y + c - 3, 7, 7, col, 3);
+        mk_box(parent, x + c - 1, y + 1, 2, 3, col, 1);
+        mk_box(parent, x + c - 1, y + d - 4, 2, 3, col, 1);
+        mk_box(parent, x + 1, y + c - 1, 3, 2, col, 1);
+        mk_box(parent, x + d - 4, y + c - 1, 3, 2, col, 1);
+        break;
+    case TAMA_PERSO_SOLAIRE:
+        /* Un petit soleil : disque et quatre rayons. */
+        mk_ring(parent, x + c - 4, y + c - 4, 9, col, 2);
+        mk_box(parent, x + c - 1, y, 2, 3, col, 1);
+        mk_box(parent, x + c - 1, y + d - 3, 2, 3, col, 1);
+        mk_box(parent, x, y + c - 1, 3, 2, col, 1);
+        mk_box(parent, x + d - 3, y + c - 1, 3, 2, col, 1);
+        break;
+    case TAMA_PERSO_AURA:
+        /* Deux anneaux : la protection. */
+        mk_ring(parent, x, y, d, col, 2);
+        mk_ring(parent, x + c / 2, y + c / 2, d - c, col, 1);
+        break;
+    default:
+        break;
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* petites animations de pouvoir                                       */
+/* ------------------------------------------------------------------ */
+static void fx_anim_y(void *var, int32_t v)
+{
+    lv_obj_set_y((lv_obj_t *)var, v);
+}
+
+static void fx_anim_opa(void *var, int32_t v)
+{
+    lv_obj_set_style_opa((lv_obj_t *)var, (lv_opa_t)v, 0);
+}
+
+static void fx_anim_size(void *var, int32_t v)
+{
+    lv_obj_set_size((lv_obj_t *)var, v, v);
+}
+
+/* Ouverture de la machoire haute : 180..360 se resserre quand v grandit. */
+static void fx_jaw_up(void *var, int32_t v)
+{
+    lv_arc_set_bg_angles((lv_obj_t *)var, (uint32_t)(180 + v),
+                         (uint32_t)(360 - v));
+}
+
+static void fx_jaw_dn(void *var, int32_t v)
+{
+    lv_arc_set_bg_angles((lv_obj_t *)var, (uint32_t)v, (uint32_t)(180 - v));
+}
+
 /* "Bebe dans 42 min", ou "dans moins d'une minute". */
 static void preg_text(char *buf, size_t cap, const tama_state_t *s,
                       uint32_t now)
@@ -730,6 +824,25 @@ bool AppTamagoshi::init(void)
     }
     ESP_LOGI(TAG, "collection : %u / %u bebe(s)", (unsigned)_st.baby_count,
              (unsigned)TAMA_BABY_SLOTS);
+    for (int i = 0; i < (int)_st.baby_count; i++) {
+        ESP_LOGI(TAG, "  %s : %s, %u / %u PV%s", _st.babies[i].name,
+                 tama_perso_name(_st.babies[i].perso),
+                 (unsigned)_st.babies[i].hp, (unsigned)TAMA_BABY_HP,
+                 _st.babies[i].used ? ", pouvoir utilise" : "");
+    }
+    /* Un acharnement continue meme montre eteinte : on rattrape au demarrage,
+       avant que l'interface ne montre les degats. */
+    tama_power_t pw = {};
+    if (tama_power_tick(&_st, (uint32_t)time(nullptr), &pw)) {
+        tama_store_save(&_st);
+        ESP_LOGW(TAG, "acharnement pendant l'extinction : %u bebe(s) en moins",
+                 (unsigned)pw.deaths);
+    }
+    if (_st.eff.kind != 0) {
+        ESP_LOGI(TAG, "effet en cours : %s, %d s restantes",
+                 tama_perso_name(_st.eff.kind),
+                 tama_power_left(&_st, (uint32_t)time(nullptr)));
+    }
     ESP_LOGI(TAG, "variante %s, %d images de compagnon", TAMA_VARIANT_NAME,
              pet_frame_count);
     ESP_LOGI(TAG, "animations : divorce %d, mariage %d, combat %d images",
@@ -925,6 +1038,8 @@ bool AppTamagoshi::resume(void)
         post_cmd(OP_BLE_ON, 0);
     }
     post_cmd(OP_SCAN_ON, 0);
+    /* Un acharnement continue pendant qu'on etait ailleurs : on rattrape. */
+    tick_power();
     refresh_all();
     return true;
 }
@@ -980,6 +1095,13 @@ void AppTamagoshi::build(void)
  *   attente  -> aucun bouton                  (ma demande est partie)
  *   resultat -> « Fermer »                    (c'est fait)
  */
+/* Caractere d'un bebe par son identifiant, 0 s'il a disparu. */
+static uint8_t perso_of(const tama_state_t *s, uint32_t id)
+{
+    const int i = tama_baby_find(s, id);
+    return (i >= 0) ? s->babies[i].perso : 0;
+}
+
 void AppTamagoshi::build_overlay(void)
 {
     _ov = mk_box(_root, 0, 0, SCR_W, _scr_h, 0x000000, 0);
@@ -1012,6 +1134,23 @@ void AppTamagoshi::build_overlay(void)
     lv_obj_set_style_text_align(_ov_big, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_pos(_ov_big, 20, 236);
     lv_obj_add_flag(_ov_big, LV_OBJ_FLAG_HIDDEN);
+
+    /* Ligne du milieu : le caractere et les points de vie, sur la fiche d'un
+       bebe. Cachee ailleurs. */
+    _ov_sub = mk_label(_ov_card, "", &lv_font_montserrat_12, COL_DIM);
+    lv_obj_set_width(_ov_sub, 300);
+    lv_obj_set_style_text_align(_ov_sub, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(_ov_sub, 20, 266);
+    lv_obj_add_flag(_ov_sub, LV_OBJ_FLAG_HIDDEN);
+
+    /* La zone des animations de pouvoir : meme place que le bebe en grand,
+       l'un remplace l'autre selon la carte. */
+    _fx = mk_box(_ov_card, 0, 0, 150, 150, COL_BG, 0);
+    lv_obj_set_style_bg_opa(_fx, LV_OPA_TRANSP, 0);
+    lv_obj_remove_flag(_fx, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_align(_fx, LV_ALIGN_TOP_MID, 0, 44);
+    lv_obj_add_flag(_fx, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
+    lv_obj_add_flag(_fx, LV_OBJ_FLAG_HIDDEN);
 
     _ov_msg = mk_label(_ov_card, "", &lv_font_montserrat_12, COL_DIM);
     lv_obj_set_width(_ov_msg, 300);
@@ -1126,10 +1265,44 @@ void AppTamagoshi::show_overlay(int mode, const char *msg, int result)
         big_col = accent;
         break;
     }
+    case OV_BABY_CARD: {
+        /* La fiche du bebe : qui il est, comment il va, et ce qu'il peut
+           faire. « Activer » n'apparait que s'il lui reste son pouvoir. */
+        const int i = tama_baby_find(&_st, _sel_baby);
+        const tama_baby_t *b = (i >= 0) ? &_st.babies[i] : nullptr;
+        titre = "Bebe";
+        accent = (b != nullptr) ? tama_color_rgb(b->color) : COL_PINK;
+        frames = nullptr;
+        count = 0;
+        big = (b != nullptr) ? b->name : nullptr;
+        big_col = accent;
+        yes = (b != nullptr && tama_baby_can_act(&_st, b->id)) ? "Activer"
+                                                              : nullptr;
+        no = "Fermer";
+        break;
+    }
+    case OV_POWER_ASK:
+        /* Une attaque ne part pas sur un doigt maladroit : on redemande. */
+        titre = "Pouvoir";
+        accent = tama_perso_rgb(perso_of(&_st, _sel_baby));
+        frames = nullptr;
+        count = 0;
+        no = "Annuler";
+        yes = "Confirmer";
+        break;
+    case OV_POWER_RUN:
+        /* L'animation du pouvoir, et son bilan. */
+        titre = "Pouvoir";
+        accent = tama_perso_rgb(perso_of(&_st, _sel_baby));
+        frames = nullptr;
+        count = 0;
+        yes = "Fermer";
+        break;
     }
 
     _ov_frames = frames;
     _ov_count = (frames != nullptr) ? count : 0;
+    _fx_kind = (mode == OV_POWER_RUN) ? (int)perso_of(&_st, _sel_baby) : 0;
 
     if (_ov_title != nullptr) {
         lv_label_set_text(_ov_title, titre);
@@ -1148,15 +1321,70 @@ void AppTamagoshi::show_overlay(int mode, const char *msg, int result)
             lv_obj_add_flag(_ov_img, LV_OBJ_FLAG_HIDDEN);
         }
     }
+    if (_fx != nullptr) {
+        if (mode == OV_POWER_RUN) {
+            fx_play(_fx_kind, accent);
+        } else {
+            fx_stop();
+        }
+    }
     if (_ov_baby != nullptr) {
-        const tama_baby_t *newborn =
-            (mode == OV_BABY) ? tama_baby_last(&_st) : nullptr;
-        if (newborn != nullptr) {
+        /* Sur la carte de naissance, c'est le dernier ne ; sur une fiche, le
+           bebe choisi. Pendant l'animation d'un pouvoir, l'animation prend sa
+           place. */
+        const tama_baby_t *shown = nullptr;
+        if (mode == OV_BABY) {
+            shown = tama_baby_last(&_st);
+        } else if (mode == OV_BABY_CARD || mode == OV_POWER_ASK) {
+            const int i = tama_baby_find(&_st, _sel_baby);
+            if (i >= 0) {
+                shown = &_st.babies[i];
+            }
+        }
+        if (shown != nullptr) {
             lv_obj_clean(_ov_baby);
-            draw_baby_face(_ov_baby, 0, 0, 150, accent, newborn->shape);
+            draw_baby_face(_ov_baby, 0, 0, 150, tama_color_rgb(shown->color),
+                           shown->shape);
             lv_obj_remove_flag(_ov_baby, LV_OBJ_FLAG_HIDDEN);
         } else {
             lv_obj_add_flag(_ov_baby, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+    if (_ov_sub != nullptr) {
+        if (mode == OV_BABY) {
+            /* Le caractere se decouvre a la naissance : c'est la surprise du
+               jour, et il ne changera plus. */
+            const tama_baby_t *nb = tama_baby_last(&_st);
+            if (nb != nullptr) {
+                char sb[48];
+                snprintf(sb, sizeof(sb), "%s - %u / %u PV",
+                         tama_perso_name(nb->perso), (unsigned)nb->hp,
+                         (unsigned)TAMA_BABY_HP);
+                lv_label_set_text(_ov_sub, sb);
+                lv_obj_set_style_text_color(
+                    _ov_sub, lv_color_hex(tama_perso_rgb(nb->perso)), 0);
+                lv_obj_remove_flag(_ov_sub, LV_OBJ_FLAG_HIDDEN);
+            } else {
+                lv_obj_add_flag(_ov_sub, LV_OBJ_FLAG_HIDDEN);
+            }
+        } else if (mode == OV_BABY_CARD || mode == OV_POWER_ASK) {
+            const int i = tama_baby_find(&_st, _sel_baby);
+            if (i >= 0) {
+                char sb[48];
+                snprintf(sb, sizeof(sb), "%s - %u / %u PV",
+                         tama_perso_name(_st.babies[i].perso),
+                         (unsigned)_st.babies[i].hp,
+                         (unsigned)TAMA_BABY_HP);
+                lv_label_set_text(_ov_sub, sb);
+                lv_obj_set_style_text_color(
+                    _ov_sub, lv_color_hex(tama_perso_rgb(_st.babies[i].perso)),
+                    0);
+                lv_obj_remove_flag(_ov_sub, LV_OBJ_FLAG_HIDDEN);
+            } else {
+                lv_obj_add_flag(_ov_sub, LV_OBJ_FLAG_HIDDEN);
+            }
+        } else {
+            lv_obj_add_flag(_ov_sub, LV_OBJ_FLAG_HIDDEN);
         }
     }
     if (_ov_big != nullptr) {
@@ -1171,7 +1399,7 @@ void AppTamagoshi::show_overlay(int mode, const char *msg, int result)
     if (_ov_msg != nullptr) {
         lv_label_set_text(_ov_msg, (msg != nullptr) ? msg : "");
         /* Sans verdict, le texte remonte sous l'image. */
-        lv_obj_set_pos(_ov_msg, 20, (big != nullptr) ? 270 : 238);
+        lv_obj_set_pos(_ov_msg, 20, (big != nullptr) ? 292 : 238);
     }
 
     /* Boutons : deux pour une demande, un pour un resultat, aucun pendant
@@ -1207,6 +1435,7 @@ void AppTamagoshi::show_overlay(int mode, const char *msg, int result)
 
 void AppTamagoshi::hide_overlay(void)
 {
+    fx_stop();
     if (_ov != nullptr) {
         lv_obj_add_flag(_ov, LV_OBJ_FLAG_HIDDEN);
     }
@@ -1244,6 +1473,32 @@ void AppTamagoshi::on_overlay_yes(lv_event_t *e)
     const int mode = self->_ov_mode;
     self->hide_overlay();
 
+    if (mode == OV_BABY_CARD) {
+        /* « Activer » : les attaques redemandent confirmation, les trois
+           autres caracteres partent directement. */
+        const uint32_t id = self->_sel_baby;
+        if (!tama_baby_can_act(&self->_st, id)) {
+            return;
+        }
+        const uint8_t perso = perso_of(&self->_st, id);
+        self->_power_kind = perso;
+        if (perso == TAMA_PERSO_PIRANHA || perso == TAMA_PERSO_TERRO) {
+            self->show_overlay(OV_POWER_ASK,
+                               (perso == TAMA_PERSO_PIRANHA)
+                                   ? "Ce bebe va attaquer la collection.\n"
+                                     "Il n'y a pas de retour en arriere."
+                                   : "Ce bebe va exploser, et mourir.\n"
+                                     "Il n'y a pas de retour en arriere.",
+                               0);
+        } else {
+            self->fire_power(id);
+        }
+        return;
+    }
+    if (mode == OV_POWER_ASK) {
+        self->fire_power(self->_sel_baby);
+        return;
+    }
     if (mode == OV_MARRY_REQ || mode == OV_FIGHT_REQ) {
         /* C'est la reponse attendue par la tache de travail. */
         self->_confirm_ok = true;
@@ -1273,6 +1528,15 @@ void AppTamagoshi::on_overlay_yes(lv_event_t *e)
         self->show_page(PAGE_HOME);
         return;
     }
+    if (mode == OV_POWER_RUN || mode == OV_BABY_CARD) {
+        /* On referme sans quitter la collection : c'est la qu'on veut rester
+           pour voir qui est encore la. */
+        self->fx_stop();
+        if (self->_page == PAGE_BABY) {
+            self->refresh_baby();
+        }
+        return;
+    }
     self->refresh_home();
 }
 
@@ -1282,7 +1546,16 @@ void AppTamagoshi::on_overlay_no(lv_event_t *e)
     if (self == nullptr) {
         return;
     }
+    const int mode = self->_ov_mode;
     self->hide_overlay();
+    if (mode == OV_POWER_ASK) {
+        /* « Annuler » : on revient a la fiche, le pouvoir est intact. */
+        self->show_baby_card(self->_sel_baby);
+        return;
+    }
+    if (mode != OV_MARRY_REQ && mode != OV_FIGHT_REQ) {
+        return;
+    }
     self->_confirm_ok = false;
     xSemaphoreGive(self->_confirm_sem);
 }
@@ -1298,6 +1571,346 @@ void AppTamagoshi::show_divorce(bool notify)
                  0);
     if (notify) {
         post_cmd(OP_DIVORCE, peer);
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* pouvoirs : fiche, confirmation, animation, bilan                    */
+/* ------------------------------------------------------------------ */
+
+/* Une phrase par caractere, pour la fiche. Court : la carte fait 300 px. */
+static const char *const k_perso_hint[TAMA_PERSO_COUNT + 1] = {
+    "",
+    "Tue un bebe toutes les 10 minutes,\npendant une demi-heure.",
+    "Ne fait rien du tout.\nC'est deja beaucoup.",
+    "Explose : -80 % a tous les autres,\net elle y reste.",
+    "Rend tous ses points de vie\na toute la collection.",
+    "Protege la collection\ndes attaques pendant 30 minutes.",
+};
+
+static void fx_anim_scale(void *var, int32_t v)
+{
+    lv_obj_set_style_transform_scale((lv_obj_t *)var, v, 0);
+}
+
+/* Un anneau au centre, qui grossit et s'efface. */
+static void fx_ring(lv_obj_t *parent, uint32_t col, int w, int delay,
+                    int dur, int from, int to)
+{
+    lv_obj_t *r = mk_ring(parent, 0, 0, 100, col, w);
+    lv_obj_align(r, LV_ALIGN_CENTER, 0, 0);
+
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, r);
+    lv_anim_set_exec_cb(&a, fx_anim_scale);
+    lv_anim_set_values(&a, from, to);
+    lv_anim_set_duration(&a, (uint32_t)dur);
+    lv_anim_set_delay(&a, (uint32_t)delay);
+    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+    lv_anim_start(&a);
+
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, r);
+    lv_anim_set_exec_cb(&a, fx_anim_opa);
+    lv_anim_set_values(&a, LV_OPA_COVER, LV_OPA_TRANSP);
+    lv_anim_set_duration(&a, (uint32_t)dur);
+    lv_anim_set_delay(&a, (uint32_t)delay);
+    lv_anim_start(&a);
+}
+
+/* Une petite tache qui monte et s'efface (etincelle, goutte, poussiere). */
+static void fx_spark(lv_obj_t *parent, uint32_t col, int x, int y, int d,
+                     int dy, int delay, int dur)
+{
+    lv_obj_t *s = mk_box(parent, x, y, d, d, col, d / 2);
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, s);
+    lv_anim_set_exec_cb(&a, fx_anim_y);
+    lv_anim_set_values(&a, y, y + dy);
+    lv_anim_set_duration(&a, (uint32_t)dur);
+    lv_anim_set_delay(&a, (uint32_t)delay);
+    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+    lv_anim_start(&a);
+
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, s);
+    lv_anim_set_exec_cb(&a, fx_anim_opa);
+    lv_anim_set_values(&a, LV_OPA_COVER, LV_OPA_TRANSP);
+    lv_anim_set_duration(&a, (uint32_t)dur);
+    lv_anim_set_delay(&a, (uint32_t)delay);
+    lv_anim_start(&a);
+}
+
+/* L'animation du pouvoir qui part. Une par caractere, tres simple : deux
+   machoires qui claquent, trois points qui s'envolent, une explosion, un
+   soleil qui pulse, des anneaux de protection. */
+void AppTamagoshi::fx_play(int kind, uint32_t color)
+{
+    if (_fx == nullptr) {
+        return;
+    }
+    lv_obj_clean(_fx);
+    lv_obj_remove_flag(_fx, LV_OBJ_FLAG_HIDDEN);
+    _fx_kind = kind;
+    const uint32_t col = (kind == TAMA_PERSO_NEUTRE) ? COL_DIM : color;
+
+    switch (kind) {
+    case TAMA_PERSO_PIRANHA: {
+        lv_obj_t *up = lv_arc_create(_fx);
+        lv_obj_align(up, LV_ALIGN_CENTER, 0, 0);
+        lv_obj_set_size(up, 110, 110);
+        lv_obj_remove_style(up, NULL, LV_PART_KNOB);
+        lv_obj_set_style_arc_opa(up, LV_OPA_TRANSP, LV_PART_INDICATOR);
+        lv_obj_set_style_arc_width(up, 12, LV_PART_MAIN);
+        lv_obj_set_style_arc_color(up, lv_color_hex(col), LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(up, LV_OPA_TRANSP, LV_PART_MAIN);
+        lv_obj_remove_flag(up, LV_OBJ_FLAG_CLICKABLE);
+        lv_arc_set_bg_angles(up, 180, 360);
+
+        lv_obj_t *dn = lv_arc_create(_fx);
+        lv_obj_align(dn, LV_ALIGN_CENTER, 0, 0);
+        lv_obj_set_size(dn, 110, 110);
+        lv_obj_remove_style(dn, NULL, LV_PART_KNOB);
+        lv_obj_set_style_arc_opa(dn, LV_OPA_TRANSP, LV_PART_INDICATOR);
+        lv_obj_set_style_arc_width(dn, 12, LV_PART_MAIN);
+        lv_obj_set_style_arc_color(dn, lv_color_hex(col), LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(dn, LV_OPA_TRANSP, LV_PART_MAIN);
+        lv_obj_remove_flag(dn, LV_OBJ_FLAG_CLICKABLE);
+        lv_arc_set_bg_angles(dn, 0, 180);
+
+        lv_anim_t a;
+        lv_anim_init(&a);
+        lv_anim_set_var(&a, up);
+        lv_anim_set_exec_cb(&a, fx_jaw_up);
+        lv_anim_set_values(&a, 0, 38);
+        lv_anim_set_duration(&a, 150);
+        lv_anim_set_playback_duration(&a, 150);
+        lv_anim_set_repeat_count(&a, 3);
+        lv_anim_start(&a);
+
+        lv_anim_init(&a);
+        lv_anim_set_var(&a, dn);
+        lv_anim_set_exec_cb(&a, fx_jaw_dn);
+        lv_anim_set_values(&a, 0, 38);
+        lv_anim_set_duration(&a, 150);
+        lv_anim_set_playback_duration(&a, 150);
+        lv_anim_set_repeat_count(&a, 3);
+        lv_anim_start(&a);
+
+        /* Trois gouttes qui tombent du coin de la machoire. */
+        fx_spark(_fx, col, 96, 74, 8, 40, 120, 500);
+        fx_spark(_fx, col, 112, 82, 6, 34, 260, 460);
+        fx_spark(_fx, col, 82, 86, 5, 30, 380, 420);
+        break;
+    }
+    case TAMA_PERSO_NEUTRE: {
+        /* Trois « z » qui s'envolent : il dort, il ne fait rien. */
+        static const char *const k_z[3] = {"z", "z", "z"};
+        static const int k_zy[3] = {96, 76, 58};
+        static const int k_zx[3] = {52, 66, 82};
+        static const int k_zd[3] = {18, 14, 11};
+        for (int i = 0; i < 3; i++) {
+            lv_obj_t *l = mk_label(_fx, k_z[i],
+                                   (i == 0) ? &lv_font_montserrat_26
+                                            : &lv_font_montserrat_20,
+                                   col);
+            lv_obj_set_pos(l, k_zx[i], k_zy[i]);
+            lv_obj_set_style_text_opa(l, LV_OPA_TRANSP, 0);
+            lv_anim_t a;
+            lv_anim_init(&a);
+            lv_anim_set_var(&a, l);
+            lv_anim_set_exec_cb(&a, fx_anim_y);
+            lv_anim_set_values(&a, k_zy[i], k_zy[i] - 46);
+            lv_anim_set_duration(&a, 900);
+            lv_anim_set_delay(&a, (uint32_t)(i * 160));
+            lv_anim_start(&a);
+
+            lv_anim_init(&a);
+            lv_anim_set_var(&a, l);
+            lv_anim_set_exec_cb(&a, fx_anim_opa);
+            lv_anim_set_values(&a, LV_OPA_COVER, LV_OPA_TRANSP);
+            lv_anim_set_duration(&a, 150);
+            lv_anim_set_delay(&a, (uint32_t)(i * 160 + 520));
+            lv_anim_start(&a);
+            (void)k_zd;
+        }
+        break;
+    }
+    case TAMA_PERSO_TERRO: {
+        /* L'explosion : trois ondes et un eclat central. */
+        fx_ring(_fx, col, 6, 0, 620, 256, 600);
+        fx_ring(_fx, col, 4, 110, 620, 256, 560);
+        fx_ring(_fx, 0xFFC94A, 3, 220, 560, 256, 520);
+        lv_obj_t *core = mk_box(_fx, 0, 0, 26, 26, 0xFFF2C0, 13);
+        lv_obj_align(core, LV_ALIGN_CENTER, 0, 0);
+        lv_anim_t a;
+        lv_anim_init(&a);
+        lv_anim_set_var(&a, core);
+        lv_anim_set_exec_cb(&a, fx_anim_opa);
+        lv_anim_set_values(&a, LV_OPA_COVER, LV_OPA_TRANSP);
+        lv_anim_set_duration(&a, 420);
+        lv_anim_start(&a);
+        for (int i = 0; i < 6; i++) {
+            const int ang = i * 60;
+            const int sx = 75 + (int)(34 * cosf(ang * 0.01745f));
+            const int sy = 75 + (int)(34 * sinf(ang * 0.01745f));
+            fx_spark(_fx, col, sx, sy, 7, (sy < 75) ? -26 : 26, 60 + i * 30, 520);
+        }
+        break;
+    }
+    case TAMA_PERSO_SOLAIRE: {
+        /* Le soleil : un disque qui pulse, et des etincelles qui montent. */
+        lv_obj_t *sun = mk_ring(_fx, 50, 50, 50, col, 8);
+        lv_obj_align(sun, LV_ALIGN_CENTER, 0, -6);
+        lv_anim_t a;
+        lv_anim_init(&a);
+        lv_anim_set_var(&a, sun);
+        lv_anim_set_exec_cb(&a, fx_anim_scale);
+        lv_anim_set_values(&a, 256, 420);
+        lv_anim_set_duration(&a, 420);
+        lv_anim_set_playback_duration(&a, 420);
+        lv_anim_set_repeat_count(&a, 2);
+        lv_anim_start(&a);
+        for (int i = 0; i < 6; i++) {
+            const int x = 26 + i * 20;
+            fx_spark(_fx, col, x, 104 - (i % 3) * 6, 6, -54, i * 90, 640);
+        }
+        break;
+    }
+    case TAMA_PERSO_AURA:
+    default: {
+        /* La protection : des anneaux qui battent, larges et lents. */
+        fx_ring(_fx, col, 5, 0, 900, 256, 620);
+        fx_ring(_fx, col, 4, 260, 900, 256, 580);
+        fx_ring(_fx, col, 3, 520, 900, 256, 540);
+        break;
+    }
+    }
+}
+
+void AppTamagoshi::fx_stop(void)
+{
+    if (_fx == nullptr) {
+        return;
+    }
+    lv_obj_clean(_fx);
+    lv_obj_add_flag(_fx, LV_OBJ_FLAG_HIDDEN);
+    _fx_kind = 0;
+}
+
+void AppTamagoshi::show_baby_card(uint32_t baby_id)
+{
+    const int i = tama_baby_find(&_st, baby_id);
+    if (i < 0) {
+        return;
+    }
+    _sel_baby = baby_id;
+    _power_kind = _st.babies[i].perso;
+    char msg[96];
+    if (tama_baby_can_act(&_st, baby_id)) {
+        snprintf(msg, sizeof(msg), "%s", k_perso_hint[_st.babies[i].perso]);
+    } else {
+        snprintf(msg, sizeof(msg), "Son pouvoir a deja servi.");
+    }
+    show_overlay(OV_BABY_CARD, msg, 0);
+}
+
+void AppTamagoshi::show_power_result(uint32_t baby_id, const tama_power_t *r)
+{
+    _sel_baby = baby_id;
+    char msg[112];
+    if (r == nullptr) {
+        msg[0] = '\0';
+    } else if (r->blocked) {
+        snprintf(msg, sizeof(msg),
+                 "Une aura a tout absorbe.\nPersonne n'a ete touche.");
+    } else if (r->kind == TAMA_PERSO_PIRANHA) {
+        snprintf(msg, sizeof(msg),
+                 "Elle mord : -%d PV par minute,\nun bebe tous les dix minutes.",
+                 TAMA_PIRANHA_DMG);
+    } else if (r->kind == TAMA_PERSO_TERRO) {
+        snprintf(msg, sizeof(msg),
+                 "Boom ! -80 %% a tous les autres,\net elle a explose.");
+    } else if (r->kind == TAMA_PERSO_SOLAIRE) {
+        snprintf(msg, sizeof(msg), "Toute la collection revit :\n30 PV partout.");
+    } else if (r->kind == TAMA_PERSO_AURA) {
+        snprintf(msg, sizeof(msg),
+                 "L'aura protege la collection\npendant 30 minutes.");
+    } else {
+        snprintf(msg, sizeof(msg), "Il ne se passe rien.\nC'etait prevu.");
+    }
+    show_overlay(OV_POWER_RUN, msg, 0);
+}
+
+void AppTamagoshi::fire_power(uint32_t baby_id)
+{
+    const uint32_t at = (uint32_t)time(nullptr);
+    _power_kind = perso_of(&_st, baby_id);
+    tama_power_t r;
+    const int rc = tama_power_fire(&_st, baby_id, at, &r);
+    if (rc < 0) {
+        show_overlay(OV_POWER_RUN, "Une aura a tout absorbe.\nRien ne se passe.",
+                     0);
+        return;
+    }
+    if (rc == 0) {
+        toast("Ce bebe ne peut plus rien faire");
+        return;
+    }
+    _st.power_seq = at;
+    _st.power_last = baby_id;
+    tama_store_save(&_st);
+    show_power_result(baby_id, &r);
+
+    /* L'autre montre rejoue le meme pouvoir, a la meme heure : elle doit
+       arriver au meme resultat, sans qu'on lui envoie les degats. */
+    const tama_bond_t *b = tama_active_bond(&_st);
+    if (b != nullptr) {
+        post_power_cmd(b->id, baby_id, at);
+    }
+    if (_page == PAGE_BABY) {
+        refresh_baby();
+    }
+}
+
+int AppTamagoshi::tick_power(void)
+{
+    if (_st.eff.kind == 0) {
+        return 0;
+    }
+    const uint32_t now = (uint32_t)time(nullptr);
+    tama_power_t r;
+    const int rc = tama_power_tick(&_st, now, &r);
+    if (rc == 0) {
+        return 0;
+    }
+    tama_store_save(&_st);
+    if (_page == PAGE_BABY) {
+        refresh_baby();
+    } else {
+        refresh_home();
+    }
+    if (r.deaths > 0) {
+        char txt[48];
+        snprintf(txt, sizeof(txt), "%u bebe(s) n'ont pas survecu",
+                 (unsigned)r.deaths);
+        toast(txt);
+    }
+    return rc;
+}
+
+void AppTamagoshi::on_baby_cb(lv_event_t *e)
+{
+    AppTamagoshi *self = (AppTamagoshi *)lv_event_get_user_data(e);
+    /* La cible courante est la vignette, meme si le doigt a touche un de ses
+       enfants (silhouette, nom, barre de vie). */
+    lv_obj_t *t = (lv_obj_t *)lv_event_get_current_target(e);
+    const uint32_t id =
+        (t != nullptr) ? (uint32_t)(uintptr_t)lv_obj_get_user_data(t) : 0;
+    if (self != nullptr && id != 0) {
+        self->show_baby_card(id);
     }
 }
 
@@ -1742,7 +2355,9 @@ void AppTamagoshi::refresh_baby(void)
         return;
     }
 
-    /* Les vignettes : deux colonnes, du plus ancien au plus recent. */
+    /* Les vignettes : deux colonnes, du plus ancien au plus recent.
+       Chacune est une cible tactile : on la touche pour ouvrir la fiche du
+       bebe (caractere, points de vie, pouvoir). */
     const int cell_w = 186;
     const int cell_h = 80;
     const int gap = 8;
@@ -1756,25 +2371,52 @@ void AppTamagoshi::refresh_baby(void)
         const uint32_t tint = tama_color_rgb(b->color);
         lv_obj_t *cell = mk_box(_baby_body, cx, cy, cell_w, cell_h, COL_CARD,
                                 14);
+        lv_obj_add_flag(cell, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_user_data(cell, (void *)(uintptr_t)b->id);
+        lv_obj_add_event_cb(cell, on_baby_cb, LV_EVENT_CLICKED, this);
         /* filet de couleur a gauche : la teinte se lit meme de loin */
         mk_box(cell, 0, 0, 5, cell_h, tint, 2);
 
-        draw_baby_face(cell, 16, 18, 48, tint, b->shape);
+        draw_baby_face(cell, 14, 16, 48, tint, b->shape);
 
         lv_obj_t *name = mk_label(cell, b->name, &lv_font_montserrat_16, tint);
-        lv_obj_set_pos(name, 74, 16);
-        lv_obj_set_width(name, 104);
+        lv_obj_set_pos(name, 70, 8);
+        lv_obj_set_width(name, 110);
 
+        /* Le caractere, en petit, avec son signe. Un pouvoir deja parti
+           laisse un signe en veilleuse : on voit qu'il a servi. */
+        const uint32_t before = lv_obj_get_child_count(cell);
+        draw_perso_glyph(cell, 70, 30, 14, b->perso);
+        if (b->used) {
+            const uint32_t n = lv_obj_get_child_count(cell);
+            for (uint32_t k = before; k < n; k++) {
+                lv_obj_set_style_opa(lv_obj_get_child(cell, k), LV_OPA_40, 0);
+            }
+        }
         char sb[40];
         snprintf(sb, sizeof(sb), "gen. %u", (unsigned)b->generation);
         lv_obj_t *gen = mk_label(cell, sb, &lv_font_montserrat_10, COL_DIM);
-        lv_obj_set_pos(gen, 74, 40);
+        lv_obj_set_pos(gen, 88, 31);
 
-        snprintf(sb, sizeof(sb), "%s",
-                 (b->owner == _st.device_id) ? "vit avec toi" : "vit ailleurs");
-        lv_obj_t *own = mk_label(cell, sb, &lv_font_montserrat_10,
-                                 (b->owner == _st.device_id) ? COL_GREEN : COL_DIM);
-        lv_obj_set_pos(own, 74, 58);
+        /* Les points de vie : une barre, verte tant que tout va bien. */
+        uint32_t hp_col = COL_GREEN;
+        if (b->hp <= TAMA_BABY_HP / 3) {
+            hp_col = COL_RED;
+        } else if (b->hp <= (2 * TAMA_BABY_HP) / 3) {
+            hp_col = COL_YELLOW;
+        }
+        lv_obj_t *bar = lv_bar_create(cell);
+        lv_obj_set_pos(bar, 70, 52);
+        lv_obj_set_size(bar, 108, 7);
+        lv_bar_set_range(bar, 0, TAMA_BABY_HP);
+        lv_bar_set_value(bar, b->hp, LV_ANIM_OFF);
+        lv_obj_set_style_bg_color(bar, lv_color_hex(0x2A1A40), LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, LV_PART_MAIN);
+        lv_obj_set_style_bg_color(bar, lv_color_hex(hp_col), LV_PART_INDICATOR);
+        lv_obj_set_style_radius(bar, 3, LV_PART_MAIN);
+        lv_obj_set_style_radius(bar, 3, LV_PART_INDICATOR);
+
+        make_passive(cell);
     }
 
     update_pregnancy_ui();
@@ -2560,6 +3202,9 @@ void AppTamagoshi::on_tick(lv_timer_t *t)
        fait avancer le temps quand l'application est ouverte. */
     if (now_ms - self->_preg_tick_ms >= 1000) {
         self->_preg_tick_ms = now_ms;
+        /* La piranha frappe une fois par minute : la meme horloge fait aussi
+           avancer son acharnement. */
+        self->tick_power();
         if (self->tick_pregnancy()) {
             self->show_birth();
         } else if (tama_is_pregnant(&self->_st)) {
@@ -2662,6 +3307,22 @@ void AppTamagoshi::on_ui_drain(AppTamagoshi *self)
         case UI_OV_HIDE:
             self->hide_overlay();
             break;
+        case UI_POWER: {
+            /* Un pouvoir est arrive par le BLE : meme carte, meme animation
+               que celui qui l'a lance. */
+            self->_sel_baby = ev.a;
+            self->_power_kind = (uint8_t)ev.b;
+            tama_power_t r = {};
+            r.fired = 1;
+            r.kind = (uint8_t)ev.b;
+            r.deaths = (uint8_t)(ev.c & 0xFF);
+            r.blocked = (uint8_t)((ev.c >> 8) & 0xFF);
+            self->show_power_result(ev.a, &r);
+            if (self->_page == PAGE_BABY) {
+                self->refresh_baby();
+            }
+            break;
+        }
         default:
             break;
         }
@@ -2692,6 +3353,19 @@ void AppTamagoshi::post_cmd(uint8_t op, uint32_t peer)
     Cmd c = {};
     c.op = op;
     c.peer = peer;
+    xQueueSend(_cmd_q, &c, 0);
+}
+
+void AppTamagoshi::post_power_cmd(uint32_t peer, uint32_t baby, uint32_t at)
+{
+    if (_cmd_q == nullptr || !_running) {
+        return;
+    }
+    Cmd c = {};
+    c.op = OP_POWER;
+    c.peer = peer;
+    c.a = baby;
+    c.b = at;
     xQueueSend(_cmd_q, &c, 0);
 }
 
@@ -2743,11 +3417,14 @@ void AppTamagoshi::worker_loop(void)
                 case OP_BABY:
                     do_baby(c.peer);
                     break;
+                case OP_POWER:
+                    do_power(c.peer, c.a, c.b);
+                    break;
                 default:
                     break;
                 }
             }
-            if (c.op >= OP_MARRY) {
+            if (c.op >= OP_MARRY && c.op != OP_POWER) {
                 UiEvt ev = {};
                 ev.kind = UI_REFRESH;
                 xQueueSend(_ui_q, &ev, 0);
@@ -3146,6 +3823,28 @@ void AppTamagoshi::handle_fight_result(uint32_t peer, const tama_msg_t *peer_msg
     }
 }
 
+void AppTamagoshi::do_power(uint32_t peer, uint32_t baby, uint32_t at)
+{
+    tama_msg_t m;
+    fill_pet(&m, TAMA_MSG_POWER);
+    m.baby_id = baby;
+    m.nonce = at;                /* l'heure du declenchement, pas la mienne */
+    m.flags = (uint16_t)perso_of(&_st, baby);
+    for (int i = 0; i < 3; i++) {
+        if (send_msg(peer, &m) == ESP_OK) {
+            tama_msg_t r;
+            if (wait_reply(peer, TAMA_MSG_POWER_ACK, &r, 4000) &&
+                r.nonce == at) {
+                ESP_LOGI(TAG, "pouvoir %s : l'autre montre a suivi",
+                         tama_msg_name(TAMA_MSG_POWER));
+                return;
+            }
+        }
+        vTaskDelay(pdMS_TO_TICKS(120));
+    }
+    ESP_LOGW(TAG, "pouvoir : l'autre montre n'a pas repondu");
+}
+
 void AppTamagoshi::do_steal(uint32_t peer, uint32_t baby_id)
 {
     tama_msg_t m;
@@ -3409,6 +4108,40 @@ void AppTamagoshi::handle_msg(const tama_msg_t *m, uint32_t peer)
         send_msg(peer, &ack);
         ESP_LOGI(TAG, "grossesse ouverte avec %08X : %s (garde %08X) dans %d s",
                  (unsigned)peer, b.name, (unsigned)b.owner, TAMA_GESTATION_S);
+        break;
+    }
+
+    case TAMA_MSG_POWER: {
+        /* L'autre montre a declenche un pouvoir : on rejoue le meme, a la
+           meme heure. Le resultat est identique des deux cotes parce qu'il ne
+           depend que de la collection et de cette heure-la. */
+        tama_msg_t ack;
+        fill_pet(&ack, TAMA_MSG_POWER_ACK);
+        ack.nonce = m->nonce;
+        ack.baby_id = m->baby_id;
+
+        if (m->nonce <= _st.power_seq && m->baby_id == _st.power_last) {
+            /* Deja applique : on confirme, sans refrapper. */
+            send_msg(peer, &ack);
+            return;
+        }
+        tama_power_t r;
+        const int rc = tama_power_fire(&_st, m->baby_id, m->nonce, &r);
+        if (rc != 0) {
+            _st.power_seq = m->nonce;
+            _st.power_last = m->baby_id;
+            tama_store_save(&_st);
+            UiEvt ev = {};
+            ev.kind = UI_POWER;
+            ev.a = m->baby_id;
+            ev.b = (int32_t)r.kind;
+            ev.c = (int32_t)((uint32_t)r.deaths | ((uint32_t)r.blocked << 8));
+            xQueueSend(_ui_q, &ev, 0);
+            ESP_LOGI(TAG, "pouvoir recu : %s, %u mort(s), %s",
+                     tama_perso_name(r.kind), (unsigned)r.deaths,
+                     r.blocked ? "bloque" : "applique");
+        }
+        send_msg(peer, &ack);
         break;
     }
 

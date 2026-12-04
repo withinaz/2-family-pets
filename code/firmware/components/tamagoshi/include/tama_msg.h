@@ -29,6 +29,8 @@ enum {
     TAMA_MSG_STEAL      = 10,  /* le bebe change de garde          */
     TAMA_MSG_STEAL_ACK  = 11,
     TAMA_MSG_STATE      = 12,  /* resume de mon couple             */
+    TAMA_MSG_POWER      = 13,  /* un bebe declenche son pouvoir    */
+    TAMA_MSG_POWER_ACK  = 14,  /* recu, et deja rejoue             */
 };
 
 typedef struct {

@@ -159,7 +159,7 @@ impriment leur résultat avant tout le reste :
 ```
 [ ok ] defaut et pet
 ...
-1483 verifications, 0 test(s) en echec
+1576 verifications, 0 test(s) en echec
 ```
 
 Puis **recompiler avec `-DTAMA_CORETEST=OFF`** : la valeur reste dans le cache
@@ -195,7 +195,9 @@ un outil de diagnostic, pas un diffuseur.
 Les captures brutes ont des **artefacts de bande** (le transfert série coupe
 parfois une ligne). C'est normal, et c'est pour cela que les images de ce dépôt
 sont des **reconstitutions fidèles** : elles rejouent les positions, couleurs et
-textes du firmware, et la géométrie exacte des silhouettes.
+textes du firmware, et la géométrie exacte des silhouettes et des caractères.
+Les captures de la fiche et du pouvoir (`tools/snaps/powers/`) ont servi de
+contrôle : elles montrent les mêmes positions, avec les artefacts en plus.
 
 ---
 
@@ -203,10 +205,11 @@ textes du firmware, et la géométrie exacte des silhouettes.
 
 | Option | Effet | À retirer après usage |
 |---|---|---|
-| `-DTAMA_CORETEST=ON` | exécute les 1 483 vérifications au démarrage | oui |
+| `-DTAMA_CORETEST=ON` | exécute les 1 576 vérifications au démarrage | oui |
 | `-DTAMA_FAST_BABY=ON` | grossesse de 90 s au lieu d'une heure | oui |
 | `-DTAMA_DEMO_BABY=ON` | marie un faux pair, sème neuf bébés, arme une naissance | **oui, et effacer la NVS** |
 | `XZ_BABYSNAP` | captures de la page Bébés | oui |
+| `XZ_POWERSNAP` | captures de la fiche d'un bébé et de la carte de pouvoir | oui |
 | `XZ_AUTOTEST` | parcourt les pages et les icônes | oui |
 
 > `TAMA_DEMO_BABY` **écrit en mémoire** : il pollue la NVS avec un faux couple

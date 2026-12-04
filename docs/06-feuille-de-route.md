@@ -14,10 +14,11 @@
 | Compagnon animé, nom, statut, mémoire | ✅ | captures, journal de démarrage |
 | Six actions et surcouches | ✅ | captures, tests des quatre états |
 | Bluetooth : découverte, mariage, combat, divorce | ✅ | journal des deux montres |
-| Bébés : collection, grossesse, naissance, divorce | ✅ | 1 483 vérifications, captures |
-| Persistance v4 et migrations v1 → v4 | ✅ | tests de relecture v2 et v3 |
+| Bébés : collection, grossesse, naissance, divorce | ✅ | 1 576 vérifications, captures |
+| Caractères, points de vie et pouvoirs | ✅ | tests `personnalites et pouvoirs` |
+| Persistance v5 et migrations v1 → v5 | ✅ | tests de relecture v2, v3 et v4 |
 | Studio et atelier | ✅ | compilation et flash depuis le panneau |
-| Tests du cœur sur cible | ✅ | `1483 verifications, 0 test(s) en echec` |
+| Tests du cœur sur cible | ✅ | `1576 verifications, 0 test(s) en echec` |
 
 ### Fait, mais à revalider sur une paire fraîche
 
@@ -49,7 +50,9 @@
    animation, session de jeu).
 3. **Stabiliser les textes** : police étendue (accents), libellés définitifs.
 4. **Figer les délais** : grossesse (1 h ?), acceptation (25 s), scan (15 s),
-   après mesure de l'usage réel.
+   pouvoirs (30 min ?), après mesure de l'usage réel.
+5. **Jouer les pouvoirs** : cinq caractères, un seul usage — il faut une vraie
+   session de jeu pour calibrer les dégâts et la fréquence.
 
 **Critère de sortie** : deux montres, trois sessions, zéro redémarrage, journal
 propre, autonomie chiffrée.
