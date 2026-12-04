@@ -13,6 +13,7 @@ idf_component_register(
 #   target_compile_definitions(${COMPONENT_LIB} PRIVATE
 #       XZ_AUTOTEST=1 XZ_AUTOTEST_PAGE=6 XZ_POWERSNAP=1)
 # avec -DTAMA_DEMO_BABY=ON cote composant, puis recompiler sans.
+# Rien ici : l'image livree ne doit contenir aucun banc d'essai.
 
 # NE PAS ajouter -O2 ici. Le projet est compile en -Og, ce qui coute de la
 # marge au moteur audio, mais un -O2 sur ce composant a provoque un gel du
