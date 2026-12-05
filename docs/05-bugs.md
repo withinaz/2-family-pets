@@ -517,6 +517,44 @@ cartes miroir : l'état des deux collections reste intact.
 
 ---
 
+## 19. Le bip qui sifflait (v0.19)
+
+Le cache-cache a un retour sonore : plus on approche, plus le bip est rapide.
+Trois bugs de son, tous trouvés à l'oreille.
+
+**Symptôme 1 — un tic qui traverse la pièce.** La première version émettait une
+**onde carrée à 3 kHz** : stridente, agressive, audible à travers une pièce.
+
+**Cause.** Une onde carrée contient toutes les harmoniques ; à 3 kHz, elles
+montent très haut. **Correctif** : une **sinusoïde à 1,4 kHz**, 6 ms, avec un
+fondu de 2 ms de chaque côté.
+
+**Symptôme 2 — un sifflement continu après le premier bip.** Le tic partait
+bien, puis le son ne s'arrêtait plus.
+
+**Cause.** Entre deux bips, le flux I2S n'était plus alimenté. La DMA, à court
+de données, **rejoue le dernier tampon** — le tic — en boucle. **Correctif** :
+écrire du **silence** entre les bips, jusqu'à la période suivante. Le flux ne se
+vide jamais.
+
+**Symptôme 3 — un sifflement en quittant la page.** Le bip s'arrêtait, on
+revenait à l'accueil, et un sifflement strident restait une seconde.
+
+**Cause.** Le codec était **coupé en plein flux**. **Correctif** : écrire deux
+tampons de silence, **mettre en mute**, puis fermer.
+
+> **Et un garde-fou de jeu** : le RSSI saute de 10 dBm sans qu'on bouge. La
+> distance est lissée (72 % / 28 %) et la victoire exige **1 m tenu 1,2 s** sur
+> la valeur lissée : on ne gagne pas en agitant la montre.
+
+**Preuve** : une ligne par seconde dans le journal, de quoi calibrer à la main :
+
+```
+cache-cache : 9AAC9B5A -63 dBm, ~3.4 m, barre 62, bip 800 ms
+```
+
+---
+
 ## Ce que ces bugs disent du projet
 
 1. **Les bugs d'ordre** sont les plus coûteux : ordre des tâches, ordre des

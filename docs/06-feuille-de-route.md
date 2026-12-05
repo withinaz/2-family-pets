@@ -17,6 +17,7 @@
 | Bébés : collection, grossesse, naissance, divorce | ✅ | 1 576 vérifications, captures |
 | Caractères, points de vie et pouvoirs | ✅ | tests `personnalites et pouvoirs` |
 | Pouvoirs entre deux montres | ✅ | carte miroir, `ACK`, trois bugs corrigés (v0.18) |
+| Cache-cache | ✅ | distance par RSSI, bip, « TROUVE ! » (v0.19) |
 | Persistance v5 et migrations v1 → v5 | ✅ | tests de relecture v2, v3 et v4 |
 | Studio et atelier | ✅ | compilation et flash depuis le panneau |
 | Tests du cœur sur cible | ✅ | `1576 verifications, 0 test(s) en echec` |
