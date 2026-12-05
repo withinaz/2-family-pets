@@ -5,6 +5,32 @@ le lecteur** ; le détail technique est dans [`docs/05-bugs.md`](docs/05-bugs.md
 
 ---
 
+## v0.19 — 2026-12-05 · Cache-cache
+
+**Le jalon.** La montre ne sert plus seulement à raconter une relation : elle
+peut **se cacher**. Une tuile « Cache-cache » ouvre une page qui écoute les
+annonces BLE de l'autre montre et affiche une distance estimée, un état, une
+barre et un bip de proximité. À un mètre tenu une seconde : **TROUVE !**
+
+- **Distance par RSSI** : `tama_ble_live_rssi()` expose la dernière annonce
+  entendue (identifiant, RSSI, âge). Modèle log-distance (`−52 dBm` à 1 m,
+  `n = 2,2`), mesure lissée (72/28), barre logarithmique (0,3 → 15,5 m).
+- **États** : `glacial`, `tiede`, `chaud`, `tres chaud`, `brulant`, `TROUVE !`,
+  `signal perdu` (3 s sans annonce).
+- **Bip** : 6 ms à 1,4 kHz, de 90 ms à 1,6 s selon la distance ; silence écrit
+  entre deux bips, muet si le codec manque.
+- **Aucun effet sur le couple** : aucun message, aucune sauvegarde, aucun PV.
+- **Accueil réorganisé** : trois tuiles en haut (cache-cache, partenaire,
+  marier), trois en bas ; « Chercher » devient « Partenaire ».
+- **Trois bugs audio corrigés** : onde carrée à 3 kHz stridente, DMA qui rejoue
+  le dernier tampon (sifflement continu), codec coupé en plein flux.
+- Binaire **6 613 392 octets** ; 1 576 vérifications, 0 échec (le cœur est
+  inchangé).
+
+**Publication du dépôt** : branche `v0.19-cache-cache`, deux nouvelles maquettes
+(jeu en cours, trouvé), accueil et planche des tuiles mis à jour, documentation
+et journal des bugs complétés.
+
 ## v0.18 — 2026-12-04 · Les pouvoirs traversent le BLE
 
 **Le jalon.** La mise en face de deux montres a révélé trois bugs que la montre

@@ -23,7 +23,7 @@ L'écran entier (410 × 502) appartient au compagnon.
 
 ```
 ┌──────────────────────────────────────────┐
-│        (chercher)      (marier)          │   bandeau haut
+│ (cache)  (partenaire)  (marier)          │   bandeau haut
 │                                          │
 │              ┌────────────┐              │
 │              │            │              │
@@ -38,15 +38,15 @@ L'écran entier (410 × 502) appartient au compagnon.
 └──────────────────────────────────────────┘
 ```
 
-- **Bandeau haut** : chercher un partenaire · se marier.
+- **Bandeau haut** : cache-cache · chercher un partenaire · se marier.
 - **Bandeau bas** : se battre · divorcer · ouvrir la collection de bébés.
 - Toucher le compagnon comme la tuile « Bebes » mène à la **collection** ; le
   bouton « Faire un bebe » est sur cette page.
 
-> L'icône **réseau** est retirée de l'accueil pour le moment. La page WiFi
-> existe toujours dans le code (`build_net`, page `PAGE_NET`) : il suffit de
-> remettre une troisième tuile en haut pour la rappeler. Le BLE, lui, ne
-> dépend pas du WiFi (voir § 2 bis).
+> L'icône **réseau** reste hors de l'accueil. La page WiFi existe toujours dans
+> le code (`build_net`, page `PAGE_NET`), mais le bandeau haut est désormais
+> complet (cache-cache, partenaire, marier). Le BLE, lui, ne dépend pas du WiFi
+> (voir § 2 bis).
 
 Chaque icône est une **tuile tactile de 78 × 66** qui englobe le pictogramme
 *et* sa légende : viser le texte fonctionne comme viser le dessin. Le dessin
@@ -60,6 +60,28 @@ Pour **revenir au lanceur**, glisser le doigt vers le haut depuis le bas de
 l'écran : la barre de navigation Brookesia (invisible au repos) apparaît avec
 les boutons retour / accueil / applications récentes. C'est le geste standard
 de la base `montre206`.
+
+### Page « Cache-cache »
+
+Un jeu de proximité, **sans effet sur le couple** : une montre reste dans une
+pièce, l'autre la cherche au signal Bluetooth.
+
+- page `PAGE_HIDE`, ouverte par la première tuile du bandeau haut ;
+- **distance estimée** en 48 px, **état** en 26 px, **barre** de 340 × 30,
+  **diagnostic** en 12 px (`signal -63 dBm - il y a 120 ms`) ;
+- consigne « Approche-toi : plus le bip est rapide, plus l'autre montre est
+  proche. » et note « Jeu facultatif : ton couple ne change pas. » ;
+- états : `glacial`, `tiede`, `chaud`, `tres chaud`, `brulant`, `TROUVE !`,
+  `signal perdu` ;
+- **victoire** : ≤ 1 m tenu **1,2 s** sur la distance lissée ; l'écran passe au
+  vert et la barre à 100 % ;
+- **bip** : 6 ms à 1,4 kHz, de 90 ms (près) à 1,6 s (loin), silence écrit entre
+  deux bips ; sans haut-parleur, le jeu continue muet ;
+- le **scan reste ouvert** tant que la page est affichée ; il est refermé en
+  quittant la page.
+
+Le calcul de distance et le modèle RSSI sont détaillés dans
+[03 · technique](../../../../docs/03-technique.md#4-bis-le-cache-cache).
 
 ### Page réseau (en sommeil)
 
@@ -591,12 +613,11 @@ Points de conception :
 - **Vol de bébé** : seul le vainqueur envoie `STEAL` ; le gardien applique le
   changement, renvoie les données complètes du bébé, et le vainqueur les stocke.
   Le bébé reste **unique** (un seul propriétaire), ce qui donne un sens au vol.
-- **Pouvoir rejoué, pas transmis** : un `POWER` transporte l'identifiant du
-  bébé, son génome, son caractère et l'heure du déclenchement (`nonce`). Si le
-  génome correspond, le destinataire appelle `tama_power_fire()` sur son bébé,
-  avec sa propre horloge : il recalcule les dégâts au lieu de les recevoir. Un
-  `POWER` reçu deux fois est reconnu (`power_seq` + `power_last`) et simplement
-  acquitté. Si l'autre montre est
+- **Pouvoir rejoué, pas transmis** : un `POWER` ne transporte que l'identifiant
+  du bébé et l'heure du déclenchement (`nonce`). Le destinataire appelle la même
+  fonction `tama_power_fire()`, avec cette heure-là : il arrive au même résultat
+  sans qu'on lui envoie les dégâts. Un `POWER` reçu deux fois est reconnu
+  (`power_seq` + `power_last`) et simplement acquitté. Si l'autre montre est
   hors de portée, l'émetteur réessaie trois fois puis le dit dans son journal ;
   les deux collections divergent alors jusqu'au prochain pouvoir — c'est la
   limite assumée de cette mécanique.
@@ -808,6 +829,7 @@ dialogue entre **deux** montres (une seule était branchée).
 
 | Version | Date | Contenu |
 |---|---|---|
+| 0.19 | 2026-12-05 | **cache-cache** : un jeu de proximité entre les deux montres, ouvert par une nouvelle tuile (les deux yeux qui dépassent d'un mur). La montre qui cherche **écoute les annonces BLE** et lit leur RSSI (`tama_ble_live_rssi()`), le convertit en distance (log-distance, −52 dBm à 1 m, n = 2,2), le lisse (72/28) et l'affiche : distance, état (`glacial` → `brulant`), barre logarithmique, diagnostic RSSI. Un **bip** de 6 ms à 1,4 kHz accélère de 1,6 s à 90 ms quand on approche ; **TROUVE !** à 1 m tenu 1,2 s. Trois bugs audio corrigés (onde carrée stridente, DMA qui rejoue le dernier tampon, codec coupé en plein flux). Le scan reste ouvert pendant la page, aucun message, aucune sauvegarde, le couple ne change pas. Accueil réorganisé en **trois tuiles en haut** (cache-cache, partenaire, marier) |
 | 0.18 | 2026-12-04 | **les pouvoirs traversent vraiment le BLE, dans les deux sens** : chaque vignette **respire en boucle** (échelle 1,00 ↔ 1,04, décalée d'une vignette à l'autre) et, pendant une action, l'aura fait battre un halo autour de chaque bébé, la piranha fait trembler sa victime (contour clignotant pour l'auteure), les pouvoirs instantanés font passer une onde sur la collection. La carte d'action ne s'arrête plus : anneaux, mâchoire, explosion, soleil et « z » tournent **tant qu'elle est ouverte**, avec un **compte à rebours vivant** pour l'aura et la piranha. Côté protocole, trois corrections trouvées à l'essai sur deux montres : le récepteur rejouait `tama_power_fire()` avec l'identifiant d'un bébé qu'il n'avait pas (il acquittait sans rien montrer) ; **deux montres portaient le même identifiant pour deux bébés différents**, si bien qu'une aura lancée s'appliquait en terroriste chez l'autre ; et le terroriste, qui meurt en explosant, voyait sa fiche disparaître avant l'envoi, d'où un message sans caractère. Désormais le message transporte le **génome** et le **caractère figé avant le tir** ; si le génome ne correspond pas, la montre affiche une **carte miroir** (même animation, nom du compagnon, rien appliqué, aucune sauvegarde). Acquittement corrigé (lien refermé comme pour le mariage, sinon l'`ACK` n'arrive jamais) et balayage de 4 s quand le pair sort du cache. Vérifié sur les deux montres : `pouvoir recu … applique` + `ACK` (bébé partagé), et `pouvoir de l'autre montre : terroriste chez Sushi … pas a nous` / `aura chez Maki` (carte miroir, état intact) |
 | 0.17 | 2026-12-04 | **les bébés ont un caractère** : piranha, neutre, terroriste, solaire ou aura, tiré du génome à la conception et révélé à la naissance, activé en touchant la vignette. Chaque bébé a **30 points de vie** (barre sur la vignette, fiche détaillée au doigt) et **un pouvoir qui ne part qu'une fois** : la piranha retire 3 PV par minute pendant une demi-heure, le terroriste explose (−80 % à tous, et meurt), le solaire rend tous les PV, l'aura protège la collection trente minutes, le neutre ne fait rien. Piranha et terroriste **redemandent confirmation**. Les dégâts se calculent sur l'**heure de déclenchement**, donc la montre qui reçoit le `POWER` par le BLE rejoue exactement la même chose ; un acharnement **continue montre éteinte** et se rattrape au rallumage. Cinq **petites animations dessinées** (mâchoire, « z », explosion, soleil, anneaux) remplacent toute image : zéro octet de flash. Sauvegarde **v5** (`perso`, `hp`, `used` par bébé + l'effet en cours, migration v4 automatique), tests du cœur à **1 576 vérifications** avec la relecture d'une sauvegarde v4 |
 | 0.16 | 2026-12-02 | **dix silhouettes** : chaque bébé a désormais **sa forme** en plus de sa teinte — rond, œuf, carré, triangle, étoile, cœur, hexagone, goutte, fleur, losange — tirée du génome et jamais deux fois la même dans une portée, si bien qu'une collection pleine montre les dix formes et les dix couleurs. Les silhouettes sont **dessinées** (polygones remplis en éventail de triangles, visage posé dans une boîte propre à chaque forme : sinon les yeux débordent du triangle ou de la goutte) ; **la carte « Naissance ! » montre le bébé en grand** (150 px) au lieu de l'animation du compagnon teintée ; sauvegarde **v4** (`shape` après `color`, migration v3 automatique qui attribue les silhouettes à la lecture), tests du cœur à **1 483 vérifications** avec la relecture d'une sauvegarde v3 |

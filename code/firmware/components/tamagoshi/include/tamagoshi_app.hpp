@@ -36,9 +36,9 @@ public:
 
 private:
     /* ---- pages ---------------------------------------------------- */
-    enum { PAGE_HOME = 0, PAGE_NET, PAGE_BABY };
+    enum { PAGE_HOME = 0, PAGE_NET, PAGE_BABY, PAGE_HIDE };
     enum { GLYPH_NET = 0, GLYPH_FIND, GLYPH_MARRY, GLYPH_FIGHT,
-           GLYPH_DIVORCE, GLYPH_BABY, GLYPH_BACK };
+           GLYPH_DIVORCE, GLYPH_BABY, GLYPH_BACK, GLYPH_HIDE = 8 };
 
     struct Cmd {
         uint8_t  op;
@@ -96,6 +96,13 @@ private:
     void build_home(void);
     void build_net(void);
     void build_baby(void);
+    /* Jeu « cache-cache » : une page a part, facultative. */
+    void build_hide(void);
+    void hide_enter(void);
+    void hide_leave(void);
+    void hide_tick(void);
+    void beep_ensure(void);
+    static void beep_task(void *arg);
     void build_discovery(void);
     void build_overlay(void);
     /* Affiche la surcouche ; result sert au verdict du combat. */
@@ -281,6 +288,23 @@ private:
     bool      _birth_pending = false;   /* ne hors session : a montrer */
     uint32_t  _preg_tick_ms = 0;        /* dernier rafraichissement 1 Hz */
     char      _preg_txt[48] = {0};      /* dernier compte a rebours affiche */
+
+    /* cache-cache : le jeu de piste au signal */
+    lv_obj_t *_hide = nullptr;
+    lv_obj_t *_hide_dist = nullptr;
+    lv_obj_t *_hide_state = nullptr;
+    lv_obj_t *_hide_bar = nullptr;
+    lv_obj_t *_hide_dbm = nullptr;
+    lv_obj_t *_hide_hint = nullptr;
+    bool      _hide_found = false;
+    bool      _hide_have = false;
+    float     _hide_rssi = 0.0f;
+    uint32_t  _hide_near_ms = 0;
+    uint32_t  _hide_ui_ms = 0;
+    uint32_t  _hide_log_ms = 0;
+    volatile bool _beep_run = false;
+    volatile int  _beep_period = 0;
+    TaskHandle_t  _beep_task = nullptr;
 
     /* decouverte */
     lv_obj_t *_disc = nullptr;

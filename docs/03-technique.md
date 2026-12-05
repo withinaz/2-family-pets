@@ -39,7 +39,7 @@ divorce) ont été ajoutées : chaque scène coûte 190 × 190 × 2 octets × 24
 au maximum, soit **72 Ko par image**, et un firmware avec sept applications de
 base plus le compagnon dépasse vite 6 Mo.
 
-Mesure du binaire : **6 559 984 octets**, soit **~55 % de marge** sur la
+Mesure du binaire : **6 613 392 octets**, soit **~55 % de marge** sur la
 partition.
 
 ### Pourquoi des images RGB565 et pas des GIF
@@ -64,6 +64,7 @@ bébés sont **dessinés** et non imageés.
 | `tama` (travail) | 3 | 10 Ko | file de commandes, file de messages, protocole, envois BLE |
 | NimBLE host | — | **8 Ko** | callbacks GAP/GATT ; empile dans des files, ne touche pas à LVGL |
 | tests du cœur | — | 12 Ko | au démarrage, uniquement avec `-DTAMA_CORETEST=ON` |
+| `tama_bip` | 4 | 6 Ko | le bip du cache-cache, créé à l'ouverture de la page, arrêté en la quittant |
 
 Trois règles :
 
@@ -111,8 +112,9 @@ flowchart TB
 | TX (notification) | `7a1e0003-…` |
 
 - La montre **advertise en permanence** quand l'application tourne.
-- Elle **scanne seulement à la demande** (15 s), pas en continu : c'est ce qui
-  a corrigé la **recherche qui ne s'arrêtait jamais**.
+- Elle **scanne à la demande** : 15 s pour la recherche, et **en continu**
+  uniquement pendant le cache-cache — le scan *est* le jeu. C'est ce qui a
+  corrigé la **recherche qui ne s'arrêtait jamais**.
 - Pour parler, elle se connecte en **central**, demande un **MTU de 247**,
   découvre le service, s'abonne à TX, puis écrit RX.
 - **Deux liens simultanés** au maximum.
@@ -177,6 +179,57 @@ Sans ce tri, chaque montre simulerait « A frappe avant B » et obtiendrait un
 résultat différent. Le test `determinisme du combat` vérifie les 300 premières
 graines **dans les deux sens**. Le même principe s'applique aux bébés
 (`tama_baby_make_sym`).
+
+---
+
+## 4 bis. Le cache-cache
+
+Le jeu n'ajoute **aucun message** et **aucune sauvegarde**. Il lit la force des
+annonces BLE de l'autre montre.
+
+### La mesure
+
+`tama_ble_live_rssi(&id, &rssi, &age)` rend la **dernière annonce entendue**
+(identifiant, RSSI, âge). Au-delà de **3 s** sans annonce, la fonction répond
+`false` : l'autre montre est sortie de portée ou éteinte, et la page affiche
+`signal perdu` plutôt qu'une valeur périmée.
+
+| Constante | Valeur | Rôle |
+|---|---|---|
+| `k_rssi_1m` | −52 dBm | signal attendu à un mètre |
+| `k_path_n` | 2,2 | atténuation en intérieur |
+| `k_found_m` | 1,0 m | seuil de victoire, tenu 1,2 s |
+| lissage | 0,72 / 0,28 | ancienne / nouvelle mesure |
+| barre | log(0,3 → 15,5 m) | rend la zone « chaud » sensible |
+
+La distance est `10 ^ ((k_rssi_1m − RSSI) / (10 × n))`, bornée à **0,15–60 m**.
+Le RSSI brut saute de 10 dBm sans qu'on bouge : le lissage est là pour ça. La
+barre, elle, est **volontairement logarithmique** — c'est un jeu, pas un
+télémètre.
+
+### Le bip
+
+Une tâche `tama_bip` ouvre le codec à **24 kHz**, écrit un « tic » de **6 ms à
+1,4 kHz** (sinusoïde avec fondus de 2 ms) puis du **silence écrit** jusqu'à la
+période suivante. La période va de **90 ms** (≤ 1 m) à **1,6 s** (loin).
+
+Trois précautions, toutes apprises à l'essai :
+
+- une **sinusoïde** à 1,4 kHz, pas une onde carrée à 3 kHz : la première
+  traversait la pièce et agressait ;
+- **ne jamais laisser le flux I2S se vider** : la DMA rejoue le dernier tampon
+  et le bip devient un sifflement continu ;
+- **silence puis mute avant de fermer** le codec : couper en plein flux laissait
+  un sifflement strident en revenant à l'écran précédent.
+
+Sans haut-parleur, la tâche s'arrête et le jeu continue, muet.
+
+### Ce que ça coûte
+
+Le scan reste ouvert tant que la page est affichée (fenêtre infinie, filtrage
+des doublons désactivé). C'est nécessaire pour avoir un RSSI frais ; c'est aussi
+la seule partie du firmware qui scanne en continu, donc le premier poste à
+mesurer pour l'autonomie.
 
 ---
 
@@ -478,8 +531,8 @@ demande une version 2 du protocole, pas une refonte.
 | `tama_msg.c` | 176 | encodage/décodage de la trame, CRC16 |
 | `tama_codec.c` | 468 | sauvegarde versionnée, migrations |
 | `tama_store.c` | 202 | NVS, double copie, identité |
-| `tama_ble.c` | 980 | advertising, scan, GATT client et serveur |
-| `tamagoshi_app.cpp` | 4 205 | les pages, les dessins, la tâche de travail |
+| `tama_ble.c` | 1 014 | advertising, scan, GATT client et serveur |
+| `tamagoshi_app.cpp` | 4 973 | les pages, les dessins, la tâche de travail |
 | `test/test_core.c` | 998 | les 1 576 vérifications |
 
 Le fichier le plus gros est `tamagoshi_app.cpp` : c'est là que vivent le dessin

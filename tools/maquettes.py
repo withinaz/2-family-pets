@@ -264,6 +264,13 @@ def glyph(kind: int, color: str) -> str:
                 f'<rect x="15" y="17" width="4" height="4" rx="2" fill="{color}"/>'
                 f'<rect x="25" y="17" width="4" height="4" rx="2" fill="{color}"/>'
                 f'<rect x="18" y="25" width="8" height="3" rx="1.5" fill="{color}"/></svg>')
+    if kind == 8:  # cache-cache : deux yeux derriere un mur
+        return (f'<svg width="44" height="44" viewBox="0 0 40 40">'
+                f'<circle cx="13" cy="11" r="7" fill="none" stroke="{color}" stroke-width="3"/>'
+                f'<circle cx="27" cy="11" r="7" fill="none" stroke="{color}" stroke-width="3"/>'
+                f'<rect x="10" y="9" width="4" height="4" rx="2" fill="{color}"/>'
+                f'<rect x="24" y="9" width="4" height="4" rx="2" fill="{color}"/>'
+                f'<rect x="4" y="24" width="32" height="15" rx="7" fill="{color}"/></svg>')
     if kind == 6:  # retour
         return (f'<svg width="44" height="44" viewBox="0 0 44 44">'
                 f'<polyline points="27,12 16,22 27,32" fill="none" stroke="{color}" stroke-width="4" '
@@ -326,8 +333,9 @@ img {{ display:block; }}
 def ecran_accueil(name="Maki", status="Marie avec Sushi", mem="4 bebes · dernier : Kiki",
                   pet="pet0.png") -> str:
     b = []
-    b.append(tile(137, 14, 1, CYAN, "Chercher"))
-    b.append(tile(273, 14, 2, PINK, "Marier"))
+    b.append(tile(68, 14, 8, GREEN, "Cache-cache"))
+    b.append(tile(205, 14, 1, CYAN, "Partenaire"))
+    b.append(tile(342, 14, 2, PINK, "Marier"))
     b.append(f'<img src="{pet}" style="position:absolute;left:110px;top:92px;width:190px;height:190px">')
     b.append(text(15, 290, name, 24, TEXT, 600, 380, "center"))
     b.append(text(15, 322, status, 16, PINK, 400, 380, "center"))
@@ -355,6 +363,28 @@ def baby_cell(x, y, baby):
     s += box(x + 70, y + 52, 108, 7, CARD2, 3)
     s += box(x + 70, y + 52, 108 * hp / 30, 7, hp_col, 3)
     return s
+
+
+def ecran_cache(trouve=False) -> str:
+    """La page Cache-cache : distance, etat, barre, signal, consignes."""
+    if trouve:
+        dist, dcol = "TROUVE !", GREEN
+        state, scol = "l'autre montre est la", GREEN
+        pct, bcol = 100, GREEN
+    else:
+        dist, dcol = "~ 3,4 m", TEXT
+        state, scol = "chaud", YELLOW
+        pct, bcol = 62, YELLOW
+    b = [back_button(), text(88, 20, "Cache-cache", 22, TEXT, 500)]
+    b.append(text(0, 96, dist, 48, dcol, 600, 410, "center"))
+    b.append(text(0, 164, state, 26, scol, 500, 410, "center"))
+    b.append(box(35, 216, 340, 30, CARD2, 15))
+    b.append(box(35, 216, 340 * pct / 100, 30, bcol, 15))
+    b.append(text(0, 256, "signal -63 dBm - il y a 120 ms", 12, DIM, 400, 410, "center"))
+    b.append(text(15, 300, "Approche-toi : plus le bip est rapide,\nplus l'autre montre est proche.",
+                  14, TEXT, 400, 380, "center"))
+    b.append(text(15, 430, "Jeu facultatif : ton couple ne change pas.", 12, DIM, 400, 380, "center"))
+    return page("".join(b))
 
 
 def ecran_bebes(pregnant=True, babies=None) -> str:
@@ -602,8 +632,9 @@ def duo() -> str:
     b.append(text(96, 268, "Deux montres. Deux compagnons.\nUne histoire qui se souvient.", 24, "#D9C9EE", 400))
     b.append(text(96, 356, "Sans cloud · sans compte · en Bluetooth, de montre à montre", 15, DIM, 400))
     for i, (label, color) in enumerate([("Mémoire persistante", YELLOW), ("10 bébés, 5 caractères", PINK),
-                                        ("Personnalisable", CYAN)]):
-        y = 420 + i * 50
+                                        ("Personnalisable", CYAN),
+                                       ("Cache-cache à deux", GREEN)]):
+        y = 408 + i * 46
         b.append(f'<div style="position:absolute;left:96px;top:{y + 7}px;width:8px;height:8px;border-radius:4px;background:{color}"></div>')
         b.append(text(120, y, label, 17, TEXT, 500))
     b.append(watch(760, 150, 0.90, "../../docs/img/ecran-accueil.png", "montre 1 — Maki"))
@@ -669,6 +700,8 @@ def main() -> int:
         ("miroir.html", ecran_miroir(), 410, 502, "ecran-miroir.png", 2.0),
         ("pouvoir-duree.html", ecran_pouvoir_duree(), 410, 502, "ecran-pouvoir-duree.png", 2.0),
         ("bebes-dix.html", feuille_bebes(), 1180, 520, "bebes-dix.png", 2.0),
+        ("cache.html", ecran_cache(False), 410, 502, "ecran-cache-cache.png", 2.0),
+        ("cache-trouve.html", ecran_cache(True), 410, 502, "ecran-cache-cache-trouve.png", 2.0),
         ("protocole.html", protocole(), 1300, 300, "protocole.png", 2.0),
         ("duo.html", duo(), 1600, 780, "duo.png", 1.5),
     ]

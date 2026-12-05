@@ -86,6 +86,12 @@ static struct {
     uint8_t  write_status;
     uint32_t pending_peer;
     bool     pending;
+    /* Derniere annonce entendue, pour le jeu « cache-cache » : le rapport de
+       pair est bride a une ligne toutes les 2 s, ce qui suffit a une liste mais
+       pas a un distanciometre. Ici chaque advertising met a jour la valeur. */
+    uint32_t live_id;
+    int8_t   live_rssi;
+    int64_t  live_at;
 } s;
 
 static link_t s_links[TAMA_BLE_MAX_LINKS];
@@ -698,6 +704,10 @@ static int gap_event(struct ble_gap_event *event, void *arg)
         p->addr_type = event->disc.addr.type;
         p->rssi = event->disc.rssi;
         p->net_hash = net;
+        /* Chaque annonce, sans filtre : c'est la mesure brute du jeu. */
+        s.live_id = id;
+        s.live_rssi = event->disc.rssi;
+        s.live_at = esp_timer_get_time();
         if (f.name != NULL && f.name_len > 0) {
             const size_t n = (f.name_len < sizeof(p->name) - 1)
                                  ? f.name_len : sizeof(p->name) - 1;
@@ -865,6 +875,30 @@ esp_err_t tama_ble_scan(bool on)
         stop_scan();
     }
     return ESP_OK;
+}
+
+bool tama_ble_live_rssi(uint32_t *id, int8_t *rssi, uint32_t *age_ms)
+{
+    if (!s.started || s.live_at == 0) {
+        return false;
+    }
+    const int64_t now = esp_timer_get_time();
+    const int64_t age = now - s.live_at;
+    /* Trois secondes sans annonce : l'autre montre est sortie de portee, ou
+       eteinte. Mieux vaut le dire que d'afficher une valeur perimee. */
+    if (age > 3000000) {
+        return false;
+    }
+    if (id != NULL) {
+        *id = s.live_id;
+    }
+    if (rssi != NULL) {
+        *rssi = s.live_rssi;
+    }
+    if (age_ms != NULL) {
+        *age_ms = (uint32_t)(age / 1000);
+    }
+    return true;
 }
 
 void tama_ble_set_net_hash(uint32_t net_hash)

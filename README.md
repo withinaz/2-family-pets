@@ -11,7 +11,7 @@ qui s'écrit dans le temps, sans serveur, sans compte et sans abonnement.
 [![Plateforme](https://img.shields.io/badge/ESP32--S3-ESP--IDF%205.5.1-4FA3FF?style=flat-square)](docs/03-technique.md)
 [![Interface](https://img.shields.io/badge/LVGL-9.3-39E0C8?style=flat-square)](docs/03-technique.md)
 [![Transport](https://img.shields.io/badge/BLE-NimBLE-9B7BFF?style=flat-square)](docs/03-technique.md)
-[![Tests](https://img.shields.io/badge/tests-1%20576%20v%C3%A9rifications-4BE08A?style=flat-square)](docs/03-technique.md#les-tests)
+[![Tests](https://img.shields.io/badge/tests-1%20576%20v%C3%A9rifications-4BE08A?style=flat-square)](docs/03-technique.md#7-les-tests)
 
 <img src="docs/img/duo.png" alt="Deux montres : Maki et Sushi, mariés, quatre bébés à caractère" width="100%">
 
@@ -30,7 +30,7 @@ y compris quand on éteint la montre.
 |---|---|
 | **Le produit** | une paire de montres à écran AMOLED, deux compagnons, une relation persistante |
 | **La promesse** | un objet affectif à deux, qui vit sans téléphone, sans cloud et sans compte |
-| **Ce qui existe** | firmware complet, six actions, collection de dix bébés à caractère, studio de personnalisation, 1 576 vérifications automatiques |
+| **Ce qui existe** | firmware complet, six actions, un jeu de cache-cache, collection de dix bébés à caractère, studio de personnalisation, 1 576 vérifications automatiques |
 | **Ce qui reste** | boîtier, autonomie, appairage sécurisé, industrialisation — voir la [feuille de route](docs/06-feuille-de-route.md) |
 
 > **Ce dépôt** est la présentation technique du projet : le produit, les écrans,
@@ -47,6 +47,7 @@ y compris quand on éteint la montre.
 - [La collection](#la-collection)
 - [Les personnalités](#les-personnalités)
 - [Les six actions](#les-six-actions)
+- [Cache-cache](#cache-cache)
 - [Sous le capot](#sous-le-capot)
 - [Les bugs, et ce qu'ils ont appris](#les-bugs-et-ce-quils-ont-appris)
 - [Les preuves](#les-preuves)
@@ -66,7 +67,7 @@ Un jeu à deux, sur deux objets. Pas une application de plus sur un téléphone 
 se souvient de ce qui s'est passé entre les deux personnes.
 
 <div align="center">
-<img src="docs/img/ecran-accueil.png" alt="Page d'accueil : le compagnon, son nom, son statut, cinq icônes d'action" width="360">
+<img src="docs/img/ecran-accueil.png" alt="Page d'accueil : le compagnon, son nom, son statut, six icônes dont Cache-cache" width="360">
 </div>
 
 Trois partis pris structurent tout le reste :
@@ -107,7 +108,7 @@ production et la logistique.
 ## L'expérience
 
 Un écran de 410 × 502 pixels, entièrement consacré au compagnon. Pas de barre
-d'état système, pas de menu : cinq tuiles d'action, le compagnon au centre, son
+d'état système, pas de menu : six tuiles, le compagnon au centre, son
 nom, son statut et sa mémoire.
 
 ### Les écrans
@@ -116,6 +117,7 @@ nom, son statut et sa mémoire.
 |---|---|
 | **Accueil** | voir le compagnon, son nom, son statut, le dernier souvenir ; lancer une action |
 | **Recherche** | lancer un scan Bluetooth de 15 s, choisir un partenaire parmi les montres à portée |
+| **Cache-cache** | chercher l'autre montre au signal : distance estimée, barre, bip |
 | **Bébés** | voir la collection, le compte à rebours d'une grossesse, lancer « Faire un bebe » |
 | **Surcouche d'action** | jouer la scène de mariage, de combat ou de divorce ; accepter, refuser, fermer |
 | **Naissance** | accueillir le nouveau-né : sa silhouette, sa couleur, son nom, sa génération |
@@ -135,16 +137,17 @@ moitié des icônes muettes au début du projet.
 | Icône | Pictogramme | Action |
 |---|---|---|
 | **Lanceur** | tête de compagnon, 150 × 150 | ouvre l'application depuis le lanceur de la montre |
-| **Chercher** | une loupe (anneau + manche) | scan Bluetooth de 15 s, liste des montres à portée |
+| **Cache-cache** | deux yeux qui dépassent d'un mur | ouvre la page du jeu de cache-cache |
+| **Partenaire** | une loupe (anneau + manche) | scan Bluetooth de 15 s, liste des montres à portée |
 | **Marier** | deux anneaux entrelacés | demande en mariage ; l'autre montre doit accepter |
 | **Battre** | deux lames croisées | défi de combat ; l'autre montre doit accepter |
 | **Divorcer** | deux anneaux écartés, barrés | divorce immédiat, mémoire du couple effacée des deux côtés |
 | **Bebes** | une tête ronde, deux yeux, une bouche | ouvre la collection et la grossesse |
 | **Retour** | un chevron | quitte la page « Bebes » ou « Réseau » |
 
-Les tuiles sont réparties en deux bandeaux : **en haut** chercher et marier,
-**en bas** battre, divorcer et bébés. Le compagnon occupe le centre ; le toucher
-ouvre aussi la collection.
+Les tuiles sont réparties en deux bandeaux : **en haut** cache-cache,
+partenaire et marier ; **en bas** battre, divorcer et bébés. Le compagnon occupe
+le centre ; le toucher ouvre aussi la collection.
 
 <div align="center">
 <img src="docs/img/ecran-bebes.png" alt="Page Bébés : bouton Faire un bébé, quatre bébés avec leur caractère et leur barre de vie" width="360">
@@ -292,7 +295,7 @@ des deux côtés, à toutes les étapes : un écran ne reste jamais sans issue.
 
 | Action | Pré-requis | Ce qui se passe |
 |---|---|---|
-| **Chercher** | — | scan de 15 s, liste des compagnons à portée, choix d'un partenaire |
+| **Partenaire** | — | scan de 15 s, liste des compagnons à portée, choix d'un partenaire |
 | **Marier** | un partenaire choisi, célibataire | la montre joue son animation de mariage, envoie la demande ; l'autre joue la sienne et doit toucher « J'accepte » (25 s) ; les deux affichent « Maries ! » |
 | **Battre** | un partenaire choisi | la montre joue son animation de combat, envoie le défi ; l'autre doit accepter ; échange de nonces, simulation déterministe, même verdict des deux côtés (vainqueur, PV restants) |
 | **Divorcer** | aucun | la montre joue son animation de divorce, prévient l'autre (qui joue la sienne), puis efface la mémoire du couple des deux côtés |
@@ -325,6 +328,61 @@ combat ni redemander à l'utilisateur.
 
 ---
 
+## Cache-cache
+
+La montre ne sert pas qu'à raconter une relation : elle peut aussi **se cacher**.
+Un appui sur la tuile **Cache-cache**, une montre reste dans une pièce, l'autre
+la cherche. L'écran affiche une **distance estimée**, une **barre qui chauffe**
+et un **bip qui accélère** quand on approche. À un mètre, tenu une seconde :
+**TROUVE !**
+
+<div align="center">
+<img src="docs/img/ecran-cache-cache.png" alt="Cache-cache : distance estimée, état chaud, barre et bip" width="330">
+<img src="docs/img/ecran-cache-cache-trouve.png" alt="Cache-cache : TROUVE ! à un mètre" width="330">
+</div>
+
+### Les règles
+
+- **Facultatif** : « ton couple ne change pas ». Aucun PV, aucun effet, aucune
+  sauvegarde. On peut jouer sans être marié.
+- **Deux montres, deux rôles** : celle qui se cache reste allumée, application
+  ouverte — c'est elle qui s'annonce ; celle qui cherche marche.
+- **La barre chauffe** : `glacial` (bleu) → `tiede` (cyan) → `chaud` (jaune) →
+  `tres chaud` (jaune) → `brulant` (rouge). Le bip passe de 1,6 s à 90 ms.
+- **TROUVE !** : distance estimée ≤ 1 m **tenue 1,2 s** — on ne gagne pas en
+  agitant la montre. L'écran passe au vert, la barre à 100 %.
+- **Signal perdu** au bout de 3 s sans annonce : la distance repasse à `?` et
+  l'état à `signal perdu`.
+
+### Comment la distance est calculée
+
+La montre qui cherche **écoute les annonces BLE** de l'autre et lit leur
+**RSSI** (force du signal). Le modèle est log-distance :
+
+```
+d = 10 ^ ((RSSI_1m - RSSI) / (10 * n))
+```
+
+avec `RSSI_1m = −52 dBm` (le signal attendu à un mètre) et `n = 2,2`
+(l'atténuation en intérieur). La mesure est **lissée** — 72 % de l'ancienne
+valeur, 28 % de la nouvelle — parce qu'une mesure BLE saute de 10 dBm sans qu'on
+bouge d'un pas. La barre est **logarithmique** (0,3 m → 15,5 m) pour que la zone
+« chaud » bouge vraiment.
+
+Ce n'est **pas un télémètre** : les murs, le corps, la main sur la montre
+décalent la mesure. C'est un jeu de « chaud/froid », et il est calibré pour ça —
+les deux constantes sont en haut de `build_hide()`, faciles à ajuster.
+
+### Le bip
+
+Un « tic » de **6 ms à 1,4 kHz**, adouci sur 2 ms de chaque côté, écrit dans le
+codec à 24 kHz. La période va de **90 ms** (tout près) à **1,6 s** (loin). Le
+flux I2S ne se vide jamais : du silence est écrit entre deux bips, sinon la DMA
+rejoue le dernier tampon et le bip devient un sifflement continu. Pas de
+haut-parleur ? Le jeu continue, muet.
+
+---
+
 ## Sous le capot
 
 <img src="docs/img/protocole.png" alt="Trame de 72 octets : en-tête, identités, génome, caractéristiques, nom, CRC" width="100%">
@@ -338,6 +396,7 @@ combat ni redemander à l'utilisateur.
 | Interface | **LVGL 9.3** + esp-brookesia 0.5.0 | rendu fluide sur cible, widgets tactiles |
 | Transport | **NimBLE** (BLE 5) | basse consommation, service GATT privé, pas de routeur |
 | Persistance | **NVS** + sérialisation explicite | survit aux extinctions, migrations de version |
+| Son | **I2S 24 kHz** + codec de la carte | un bip de proximité pour le cache-cache, sans fichier audio |
 
 ### L'architecture
 
@@ -393,6 +452,11 @@ génome : même bébé, elle rejoue le pouvoir sur sa collection ; bébé inconn
 elle affiche la **carte miroir** sans rien appliquer. Un pouvoir reçu deux fois
 est reconnu (`power_seq` + `power_last`) et simplement acquitté.
 
+**Cache-cache n'ajoute aucun message.** Le jeu n'échange rien : il **écoute**
+les annonces BLE de l'autre montre. `tama_ble_live_rssi()` expose la dernière
+annonce entendue (identifiant, RSSI, âge) ; la page garde le scan ouvert tant
+qu'elle est affichée, et le referme en partant.
+
 **Le déterminisme est une décision de conception, pas un détail.** Les deux
 montres doivent trouver le même vainqueur et le même bébé. Elles partagent une
 graine calculée des deux nonces et des deux identifiants, puis **ordonnent les
@@ -434,7 +498,7 @@ champs à venir.
 | Ressource | Valeur |
 |---|---|
 | Partition application | 14 Mo (`0xE00000`) |
-| Binaire compilé | **6 559 984 octets** (~6,25 Mo) |
+| Binaire compilé | **6 613 392 octets** (~6,3 Mo) |
 | Marge libre | **~55 %** |
 | Une image d'animation | 190 × 190 RGB565, 60 ms/image, **72 Ko** |
 | Collection de dix bébés | **≈ 500 octets** (dessinés, pas imageés) |
@@ -478,7 +542,7 @@ campagnes se font par captures série — voir [la fabrication](docs/04-fabricat
 
 ## Les bugs, et ce qu'ils ont appris
 
-Un prototype se juge autant à ce qui a cassé qu'à ce qui marche. Voici les dix
+Un prototype se juge autant à ce qui a cassé qu'à ce qui marche. Voici les onze
 bugs qui ont le plus appris au projet ; le détail complet (symptôme, mesure,
 cause, correctif, preuve) est dans **[docs/05-bugs.md](docs/05-bugs.md)**.
 
@@ -494,6 +558,7 @@ cause, correctif, preuve) est dans **[docs/05-bugs.md](docs/05-bugs.md)**.
 | 8 | Le bouton retour de la page « Bebes » ne répondait pas | cible de 44 px collée à 8 px du bord de la dalle | cible de 62 × 62, rond à 22 px du bord |
 | 9 | Coutures en rayons, goutte bancale, joues invisibles | triangles non jointifs, demi-courbe échantillonnée, joue rose sur bébé rose | triangles gonflés de 2,5 px, tour complet de la courbe, joues en blanc translucide |
 | 10 | Le pouvoir de l'autre montre s'appliquait chez soi | même identifiant pour deux bébés différents ; le récepteur rejouait sur sa collection | génome dans la trame, caractère figé avant le tir, carte miroir |
+| 11 | Un bip strident, puis un sifflement continu | onde carrée à 3 kHz ; flux I2S vidé entre deux bips, la DMA rejoue le dernier tampon ; codec coupé en plein flux | sinusoïde 1,4 kHz avec fondus, silence écrit entre les bips, mute puis fermeture après silence |
 
 > **La leçon commune** : presque tous ces bugs venaient d'une **hypothèse sur
 > l'ordre des choses** — l'ordre des tâches, l'ordre des écritures, l'ordre des
@@ -529,6 +594,7 @@ TAMA: collection : 2 / 10 bebe(s)
 TAMA: effet en cours : piranha, 1720 s restantes
 TAMA: pouvoir recu de 191F4E80 : piranha, 1 mort(s), applique
 TAMA: pouvoir de l'autre montre : aura chez Maki (nonce 1764870000, bebe 3F2A9C11 pas a nous)
+TAMA: cache-cache : 9AAC9B5A -63 dBm, ~3.4 m, barre 62, bip 800 ms
 TAMA: compte a rebours : Bebe dans 42 min (2454 s)
 TAMA/BLE: advertising
 ```
@@ -539,12 +605,13 @@ disent l'état, l'effet en cours et le compte à rebours.
 | Preuve | Valeur |
 |---|---|
 | Compilation | ESP-IDF 5.5.1, LVGL 9.3, `-Og` (jamais `-O2` sur le `main`) |
-| Binaire | 6 559 984 octets, partition de 14 Mo, ~55 % libres |
+| Binaire | 6 613 392 octets, partition de 14 Mo, ~55 % libres |
 | Tests du cœur | **1 576 vérifications, 0 échec**, exécutées sur la montre |
 | Sauvegarde | v5, relecture v2, v3 et v4 vérifiée sur cible |
 | Bluetooth | service privé, MTU 247, 72 octets par message, 2 liens |
 | Écran | 410 × 502, animation 60 ms/image, 0 erreur SPI après correctifs |
 | Dalle | transferts 8 Ko, tampons LVGL 50 lignes |
+| Son | bip 1,4 kHz, I2S 24 kHz, volume 66/100, muet si le codec manque |
 
 Les captures d'écran de ce dépôt sont des **reconstitutions fidèles** : elles
 rejouent les positions, couleurs et textes du firmware (et la géométrie exacte
@@ -584,6 +651,7 @@ l'autre en texte.
 
 - [x] Compagnon animé, nom, statut, mémoire, journal de seize événements
 - [x] Six actions, surcouches d'action, « Fermer » des deux côtés
+- [x] **Cache-cache** : distance par RSSI, barre, bip, « TROUVE ! »
 - [x] Bluetooth : découverte, mariage, combat, divorce, bébé, vol
 - [x] Collection de dix bébés, dix silhouettes, dix teintes, grossesse d'une heure
 - [x] **Caractères, 30 points de vie et cinq pouvoirs** (v0.17), un seul usage
@@ -600,6 +668,8 @@ l'autre en texte.
 | **Autonomie** | la batterie et la consommation réelle ne sont pas encore mesurées | à instrumenter |
 | **Appairage sécurisé** | aujourd'hui, aucune authentification : un lien de couple chiffré est nécessaire pour un produit | à faire |
 | **Campagne à deux montres** | rejouer mariage, combat, bébé, vol sur une paire fraîchement flashée, journal en main | en cours |
+| **Calibrer le cache-cache** | le RSSI dépend des murs, du corps et de la pièce | à mesurer |
+| **Autonomie du scan continu** | le jeu garde le scan ouvert : combien de minutes ? | à instrumenter |
 | **Industrialisation** | test de production, gravure des identifiants, garantie | à planifier |
 | **Application compagnon** (option) | pas nécessaire au jeu ; utile pour la sauvegarde et la mise à jour | à décider |
 | **Équilibrage des pouvoirs** | cinq caractères, un seul usage : il faut jouer pour calibrer | à tester |
@@ -626,6 +696,11 @@ l'autre en texte.
 - **Un pouvoir non reçu par l'autre montre** laisse les deux collections
   divergentes jusqu'au prochain pouvoir. C'est la limite assumée du « rejouer
   plutôt que transmettre ».
+- **La distance du cache-cache est une estimation**, pas une mesure : les murs,
+  le corps et la main sur la montre la déplacent. C'est un jeu de chaud/froid.
+- **Le scan continu du cache-cache coûte de la batterie** : il tourne tant que
+  la page est ouverte. L'autonomie du jeu n'est pas mesurée.
+- **Le bip n'a pas de réglage de volume** : il est fixé à 66/100 dans le code.
 
 ---
 
@@ -683,7 +758,8 @@ décrites dans **[docs/07-versionner.md](docs/07-versionner.md)**.
 
 | Version | Date | Jalon |
 |---|---|---|
-| **v0.18** | 2026-12-04 | pouvoirs entre deux montres, carte miroir |
+| **v0.19** | 2026-12-05 | cache-cache : distance par RSSI, bip de proximité |
+| v0.18 | 2026-12-04 | pouvoirs entre deux montres, carte miroir |
 | v0.17 | 2026-12-04 | caractères, points de vie et pouvoirs des bébés |
 | v0.16 | 2026-12-02 | dix silhouettes de bébés, sauvegarde v4 |
 | v0.15 | 2026-12-02 | compte à rebours des deux côtés, bouton retour |

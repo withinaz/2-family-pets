@@ -49,6 +49,14 @@ void tama_ble_stop(void);
 
 esp_err_t tama_ble_scan(bool on);
 
+/*
+ * Derniere annonce entendue d'une autre montre : identifiant, RSSI et age en
+ * millisecondes. Sert au jeu « cache-cache » : le rapport de pair est bride a
+ * une ligne toutes les 2 s, ce qui suffit a remplir une liste mais pas a faire
+ * bouger un distanciometre. Retourne false si rien depuis 3 s.
+ */
+bool tama_ble_live_rssi(uint32_t *id, int8_t *rssi, uint32_t *age_ms);
+
 /* Change l'empreinte du reseau prive et relance l'advertising. */
 void tama_ble_set_net_hash(uint32_t net_hash);
 

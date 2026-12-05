@@ -33,7 +33,7 @@ apparaître la barre de navigation (retour, accueil, applications récentes).
 
 ```
 ┌──────────────────────────────────────────┐ 0
-│        (chercher)      (marier)          │ 14   deux tuiles de 78 × 66
+│  (cache)   (partenaire)   (marier)       │ 14   trois tuiles de 78 × 66
 │                                          │
 │              ┌────────────┐              │ 92
 │              │            │              │
@@ -52,8 +52,9 @@ apparaître la barre de navigation (retour, accueil, applications récentes).
 
 | Objet | x | y | Taille |
 |---|---|---|---|
-| Tuile « Chercher » | 98 | 14 | 78 × 66 (centre x = 137) |
-| Tuile « Marier » | 234 | 14 | 78 × 66 (centre x = 273) |
+| Tuile « Cache-cache » | 29 | 14 | 78 × 66 (centre x = 68) |
+| Tuile « Partenaire » | 166 | 14 | 78 × 66 (centre x = 205) |
+| Tuile « Marier » | 303 | 14 | 78 × 66 (centre x = 342) |
 | Compagnon | 110 | 92 | 190 × 190 |
 | Nom | 15 | 290 | 380 × auto, centré |
 | Statut | 15 | 322 | 380 × auto, centré |
@@ -100,6 +101,64 @@ Une seule ligne, qui résume l'état le plus vivant :
 | au moins un bébé | `4 bebes · dernier : Kiki` | jaune |
 | sinon, journal non vide | `Dernier souvenir : Mariage` | discret |
 | sinon | `Un oeuf vient d'arriver` | discret |
+
+---
+
+## La page « Cache-cache »
+
+Le jeu de proximité : une montre se cache, l'autre la cherche au signal.
+
+```
+┌──────────────────────────────────────────┐
+│  (<)   Cache-cache                       │ 20
+│                                          │
+│                ~ 3,4 m                   │ 96   48 px, centré
+│                 chaud                    │ 164  26 px, couleur de l'état
+│                                          │
+│     [===============-----------]         │ 216  barre 340 × 30, rayon 15
+│                                          │
+│      signal -63 dBm - il y a 120 ms      │ 256  12 px, discret
+│                                          │
+│   Approche-toi : plus le bip est rapide, │ 300  14 px
+│   plus l'autre montre est proche.        │
+│                                          │
+│   Jeu facultatif : ton couple ne change  │ 430  12 px
+│   pas.                                   │
+└──────────────────────────────────────────┘
+```
+
+### Les états
+
+| Distance estimée | État | Couleur | Barre |
+|---|---|---|---|
+| > 10 m | `glacial` | bleu | basse |
+| ≤ 10 m | `tiede` | turquoise | ~35 % |
+| ≤ 5 m | `chaud` | jaune | ~55 % |
+| ≤ 2,5 m | `tres chaud` | jaune | ~75 % |
+| ≤ 1 m | `brulant` | rouge | ~95 % |
+| ≤ 1 m pendant 1,2 s | `TROUVE !` | vert | 100 % |
+| rien depuis 3 s | `signal perdu` | discret | 0 |
+
+Le texte de distance s'écrit `~ 3,4 m` (un chiffre après la virgule en dessous
+de 10 m, un entier au-delà). Sous la barre, la ligne de diagnostic donne le
+**RSSI brut** et l'**âge de la dernière annonce** : `signal -63 dBm - il y a
+120 ms`.
+
+### Le bip
+
+Un « tic » de **6 ms à 1,4 kHz**, dont la période va de **90 ms** (tout près) à
+**1,6 s** (loin). Il est écrit dans le codec à 24 kHz ; du silence est écrit
+entre deux bips pour que le flux I2S ne se vide jamais. Sans haut-parleur, la
+page reste jouable : elle devient simplement muette.
+
+### Ce que le jeu ne fait pas
+
+- Il **n'écrit rien** : ni PV, ni effet, ni sauvegarde. « Ton couple ne change
+  pas. »
+- Il **ne connaît pas les rôles** : les deux montres peuvent ouvrir la page ;
+  celle qui bouge voit la distance tomber.
+- Il **ne mesure pas** une distance : c'est un indicateur de chaud/froid, dérivé
+  du RSSI (voir [03 · technique](03-technique.md#4-bis-le-cache-cache)).
 
 ---
 
