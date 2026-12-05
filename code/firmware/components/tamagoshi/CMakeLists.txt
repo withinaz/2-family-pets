@@ -12,6 +12,8 @@ idf_component_register(
          "icons/app_icon_tamagoshi.c"
     INCLUDE_DIRS "include" "icons"
     REQUIRES lvgl esp_brookesia nvs_flash bt esp_wifi esp_netif esp_timer
+             esp_driver_i2s espressif__esp_codec_dev
+             waveshare__esp32_s3_touch_amoled_2_06
 )
 
 # L'icone et le GIF sont generes : voir tools/tama_icon.py et tools/pet_gif.py.

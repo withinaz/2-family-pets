@@ -21,6 +21,10 @@
 #include "freertos/task.h"
 #include "nvs.h"
 
+#include "driver/i2s_std.h"
+#include "esp_codec_dev.h"
+#include "bsp/esp-bsp.h"
+
 #include "divorce_asset.h"
 #include "fight_asset.h"
 #include "marry_asset.h"
@@ -168,6 +172,13 @@ static void draw_glyph(lv_obj_t *parent, int kind, uint32_t color)
     case 6: /* retour */
         mk_line(parent, k_back_a, 2, color, 4);
         mk_line(parent, k_back_b, 2, color, 4);
+        break;
+    case 8: /* cache-cache : deux yeux qui depassent d'un mur */
+        mk_ring(parent, 6, 4, 14, color, 3);
+        mk_ring(parent, 20, 4, 14, color, 3);
+        mk_box(parent, 10, 9, 4, 4, color, 2);
+        mk_box(parent, 24, 9, 4, 4, color, 2);
+        mk_box(parent, 4, 24, 32, 15, color, 7);
         break;
     default:
         break;
@@ -1040,6 +1051,14 @@ bool AppTamagoshi::back(void)
     _ov_yes = _ov_yes_lbl = _ov_no = _ov_no_lbl = nullptr;
     _ov_frames = nullptr;
     _ov_count = 0;
+    _hide = nullptr;
+    _hide_dist = _hide_state = _hide_bar = _hide_dbm = _hide_hint = nullptr;
+    _beep_period = 0;
+    _beep_run = false;
+    /* Laisse la tache de bip rendre le codec avant que l'objet disparaisse. */
+    for (int i = 0; i < 40 && _beep_task != nullptr; i++) {
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
     _built = false;
 
     ESP_LOGI(TAG, "back OK : seq %u", (unsigned)_st.save_seq);
@@ -1050,6 +1069,7 @@ bool AppTamagoshi::back(void)
 
 bool AppTamagoshi::pause(void)
 {
+    _beep_period = 0;
     if (_ble_on) {
         tama_ble_stop();
         _ble_on = false;
@@ -1066,6 +1086,9 @@ bool AppTamagoshi::resume(void)
         post_cmd(OP_BLE_ON, 0);
     }
     post_cmd(OP_SCAN_ON, 0);
+    if (_page == PAGE_HIDE) {
+        hide_enter();
+    }
     /* Un acharnement continue pendant qu'on etait ailleurs : on rattrape. */
     tick_power();
     refresh_all();
@@ -2096,6 +2119,420 @@ void AppTamagoshi::on_baby_cb(lv_event_t *e)
     }
 }
 
+
+/* ------------------------------------------------------------------ */
+/* cache-cache                                                         */
+/* ------------------------------------------------------------------ */
+/*
+ * Un jeu de piste entre les deux montres, sans effet sur le couple : chacune
+ * ecoute les annonces de l'autre et transforme le RSSI en distance. Le chiffre
+ * affiche est une mise en scene (le signal n'est pas une distance), mais la
+ * victoire, elle, se joue sur une vraie mesure : il faut etre a un metre ou
+ * moins pendant plus d'une seconde.
+ *
+ * Le bip suit la proximite comme un compteur Geiger : lent au loin, rapide
+ * tout pres. Il sort par le haut-parleur de la montre, dans une petite tache
+ * a part : l'ouverture du codec touche l'I2C et n'a rien a faire sur la tache
+ * d'interface.
+ */
+static const float k_rssi_1m = -52.0f;   /* RSSI attendu a un metre      */
+static const float k_path_n  = 2.2f;     /* attenuation en interieur     */
+static const float k_found_m = 1.0f;     /* la victoire : un metre       */
+
+void AppTamagoshi::build_hide(void)
+{
+    _hide = mk_box(_root, 0, 0, SCR_W, _scr_h, COL_BG, 0);
+    lv_obj_add_flag(_hide, LV_OBJ_FLAG_HIDDEN);
+    /* Juste au-dessus de l'accueil, mais sous les surcouches (une demande en
+       mariage recue pendant la partie doit rester visible). */
+    lv_obj_move_to_index(_hide, 1);
+
+    back_button(_hide, 14, 8, on_back_cb, this);
+    lv_obj_t *title = mk_label(_hide, "Cache-cache", &lv_font_montserrat_22,
+                               COL_TEXT);
+    lv_obj_set_pos(title, 88, 20);
+
+    const int dy = (_scr_h - 502) / 2;
+
+    _hide_dist = mk_label(_hide, "?", &lv_font_montserrat_48, COL_TEXT);
+    lv_obj_set_width(_hide_dist, SCR_W);
+    lv_obj_set_pos(_hide_dist, 0, 96 + dy);
+    lv_obj_set_style_text_align(_hide_dist, LV_TEXT_ALIGN_CENTER, 0);
+
+    _hide_state = mk_label(_hide, "cherche...", &lv_font_montserrat_26,
+                           COL_DIM);
+    lv_obj_set_width(_hide_state, SCR_W);
+    lv_obj_set_pos(_hide_state, 0, 164 + dy);
+    lv_obj_set_style_text_align(_hide_state, LV_TEXT_ALIGN_CENTER, 0);
+
+    _hide_bar = lv_bar_create(_hide);
+    lv_obj_remove_flag(_hide_bar, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_pos(_hide_bar, 35, 216 + dy);
+    lv_obj_set_size(_hide_bar, 340, 30);
+    lv_bar_set_range(_hide_bar, 0, 100);
+    lv_bar_set_value(_hide_bar, 0, LV_ANIM_OFF);
+    lv_obj_set_style_bg_color(_hide_bar, lv_color_hex(COL_CARD2),
+                              LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(_hide_bar, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_radius(_hide_bar, 15, LV_PART_MAIN);
+    lv_obj_set_style_radius(_hide_bar, 15, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(_hide_bar, lv_color_hex(COL_BLUE),
+                              LV_PART_INDICATOR);
+    lv_obj_set_style_bg_opa(_hide_bar, LV_OPA_COVER, LV_PART_INDICATOR);
+
+    _hide_dbm = mk_label(_hide, "", &lv_font_montserrat_12, COL_DIM);
+    lv_obj_set_width(_hide_dbm, SCR_W);
+    lv_obj_set_pos(_hide_dbm, 0, 256 + dy);
+    lv_obj_set_style_text_align(_hide_dbm, LV_TEXT_ALIGN_CENTER, 0);
+
+    _hide_hint = mk_label(_hide,
+                          "Approche-toi : plus le bip est rapide,\n"
+                          "plus l'autre montre est proche.",
+                          &lv_font_montserrat_14, COL_TEXT);
+    lv_obj_set_width(_hide_hint, 380);
+    lv_obj_set_pos(_hide_hint, 15, 300 + dy);
+    lv_obj_set_style_text_align(_hide_hint, LV_TEXT_ALIGN_CENTER, 0);
+
+    lv_obj_t *note = mk_label(_hide, "Jeu facultatif : ton couple ne change pas.",
+                              &lv_font_montserrat_12, COL_DIM);
+    lv_obj_set_width(note, 380);
+    lv_obj_set_pos(note, 15, 430 + dy);
+    lv_obj_set_style_text_align(note, LV_TEXT_ALIGN_CENTER, 0);
+
+    ESP_LOGI(TAG, "cache-cache : page construite");
+}
+
+void AppTamagoshi::hide_enter(void)
+{
+    _hide_found = false;
+    _hide_have = false;
+    _hide_rssi = 0.0f;
+    _hide_near_ms = 0;
+    _hide_ui_ms = 0;
+    _hide_log_ms = 0;
+    _beep_period = 0;
+
+    if (_hide_dist != nullptr) {
+        lv_label_set_text(_hide_dist, "?");
+        lv_obj_set_style_text_color(_hide_dist, lv_color_hex(COL_TEXT), 0);
+    }
+    if (_hide_state != nullptr) {
+        lv_label_set_text(_hide_state, "cherche...");
+        lv_obj_set_style_text_color(_hide_state, lv_color_hex(COL_DIM), 0);
+    }
+    if (_hide_bar != nullptr) {
+        lv_bar_set_value(_hide_bar, 0, LV_ANIM_OFF);
+        lv_obj_set_style_bg_color(_hide_bar, lv_color_hex(COL_BLUE),
+                                  LV_PART_INDICATOR);
+    }
+    if (_hide_dbm != nullptr) {
+        lv_label_set_text(_hide_dbm, "");
+    }
+
+    post_cmd(OP_SCAN_ON, 0);
+    beep_ensure();
+    ESP_LOGI(TAG, "cache-cache : partie commencee");
+}
+
+void AppTamagoshi::hide_leave(void)
+{
+    _beep_period = 0;
+    post_cmd(OP_SCAN_OFF, 0);
+    ESP_LOGI(TAG, "cache-cache : fin de partie");
+}
+
+void AppTamagoshi::hide_tick(void)
+{
+    if (_hide == nullptr || _page != PAGE_HIDE) {
+        return;
+    }
+
+    const int64_t now = esp_timer_get_time();
+    const uint32_t now_ms = (uint32_t)(now / 1000);
+
+    uint32_t id = 0;
+    int8_t rssi = 0;
+    uint32_t age = 0;
+    const bool seen = _ble_on && tama_ble_live_rssi(&id, &rssi, &age);
+
+    if (!seen) {
+        /* Rien depuis 3 s : on le dit, et on remet la barre a zero. */
+        _hide_have = false;
+        _hide_found = false;
+        _hide_near_ms = 0;
+        _beep_period = 0;
+        if (now_ms - _hide_ui_ms >= 200) {
+            _hide_ui_ms = now_ms;
+            if (_hide_dist != nullptr) {
+                lv_label_set_text(_hide_dist, "?");
+                lv_obj_set_style_text_color(_hide_dist,
+                                            lv_color_hex(COL_DIM), 0);
+            }
+            if (_hide_state != nullptr) {
+                lv_label_set_text(_hide_state, "signal perdu");
+                lv_obj_set_style_text_color(_hide_state,
+                                            lv_color_hex(COL_DIM), 0);
+            }
+            if (_hide_bar != nullptr) {
+                lv_bar_set_value(_hide_bar, 0, LV_ANIM_ON);
+            }
+            if (_hide_dbm != nullptr) {
+                lv_label_set_text(_hide_dbm,
+                                  _ble_on ? "aucune montre entendue"
+                                          : "bluetooth indisponible");
+            }
+        }
+        return;
+    }
+
+    /* Lissage : une mesure BLE saute de 10 dBm sans qu'on bouge d'un pas. */
+    if (!_hide_have) {
+        _hide_rssi = (float)rssi;
+        _hide_have = true;
+    } else {
+        _hide_rssi = _hide_rssi * 0.72f + (float)rssi * 0.28f;
+    }
+
+    float d = powf(10.0f, (k_rssi_1m - _hide_rssi) / (10.0f * k_path_n));
+    if (d < 0.15f) {
+        d = 0.15f;
+    }
+    if (d > 60.0f) {
+        d = 60.0f;
+    }
+
+    /* Barre dramatisée : logarithmique, la zone « chaud » bouge beaucoup plus
+       que la zone « froid ». C'est le jeu, pas un instrument. */
+    int pct = (int)(100.0f * (1.0f - log10f(d + 0.3f) / log10f(15.5f)));
+    if (pct < 0) {
+        pct = 0;
+    }
+    if (pct > 100) {
+        pct = 100;
+    }
+
+    uint32_t col = COL_BLUE;
+    const char *state = "glacial";
+    if (d <= k_found_m) {
+        col = COL_RED;
+        state = "brulant";
+    } else if (d <= 2.5f) {
+        col = COL_YELLOW;
+        state = "tres chaud";
+    } else if (d <= 5.0f) {
+        col = COL_YELLOW;
+        state = "chaud";
+    } else if (d <= 10.0f) {
+        col = COL_CYAN;
+        state = "tiede";
+    }
+
+    /* Victoire : un metre ou moins, tenu 1,2 s. Le seuil porte sur la mesure
+       lissee, pas sur la barre : on ne gagne pas en agitant la montre. */
+    if (!_hide_found && d <= k_found_m) {
+        if (_hide_near_ms == 0) {
+            _hide_near_ms = now_ms;
+        } else if (now_ms - _hide_near_ms >= 1200) {
+            _hide_found = true;
+            ESP_LOGI(TAG, "cache-cache : TROUVE (%d dBm, ~%.1f m)",
+                     (int)rssi, d);
+        }
+    } else if (d > k_found_m + 0.35f) {
+        _hide_near_ms = 0;
+    }
+
+    if (_hide_found) {
+        _beep_period = 0;
+    } else {
+        int period = (int)(90.0f + d * 210.0f);
+        if (period < 90) {
+            period = 90;
+        }
+        if (period > 1600) {
+            period = 1600;
+        }
+        _beep_period = period;
+    }
+
+    if (now_ms - _hide_ui_ms >= 200) {
+        _hide_ui_ms = now_ms;
+        char buf[48];
+        if (_hide_found) {
+            snprintf(buf, sizeof(buf), "TROUVE !");
+            if (_hide_dist != nullptr) {
+                lv_label_set_text(_hide_dist, buf);
+                lv_obj_set_style_text_color(_hide_dist,
+                                            lv_color_hex(COL_GREEN), 0);
+            }
+            if (_hide_state != nullptr) {
+                lv_label_set_text(_hide_state, "l'autre montre est la");
+                lv_obj_set_style_text_color(_hide_state,
+                                            lv_color_hex(COL_GREEN), 0);
+            }
+            if (_hide_bar != nullptr) {
+                lv_bar_set_value(_hide_bar, 100, LV_ANIM_ON);
+                lv_obj_set_style_bg_color(_hide_bar, lv_color_hex(COL_GREEN),
+                                          LV_PART_INDICATOR);
+            }
+        } else {
+            if (d < 10.0f) {
+                snprintf(buf, sizeof(buf), "~ %d,%d m", (int)d,
+                         (int)((d - (float)(int)d) * 10.0f));
+            } else {
+                snprintf(buf, sizeof(buf), "~ %d m", (int)d);
+            }
+            if (_hide_dist != nullptr) {
+                lv_label_set_text(_hide_dist, buf);
+                lv_obj_set_style_text_color(_hide_dist,
+                                            lv_color_hex(COL_TEXT), 0);
+            }
+            if (_hide_state != nullptr) {
+                lv_label_set_text(_hide_state, state);
+                lv_obj_set_style_text_color(_hide_state, lv_color_hex(col), 0);
+            }
+            if (_hide_bar != nullptr) {
+                lv_bar_set_value(_hide_bar, pct, LV_ANIM_ON);
+                lv_obj_set_style_bg_color(_hide_bar, lv_color_hex(col),
+                                          LV_PART_INDICATOR);
+            }
+        }
+        if (_hide_dbm != nullptr) {
+            snprintf(buf, sizeof(buf), "signal %d dBm - il y a %u ms",
+                     (int)rssi, (unsigned)age);
+            lv_label_set_text(_hide_dbm, buf);
+        }
+    }
+
+    /* Une ligne par seconde dans le journal : de quoi calibrer a la main. */
+    if (now_ms - _hide_log_ms >= 1000) {
+        _hide_log_ms = now_ms;
+        ESP_LOGI(TAG, "cache-cache : %08X %d dBm, ~%.1f m, barre %d, bip %d ms%s",
+                 (unsigned)id, (int)rssi, d, pct, (int)_beep_period,
+                 _hide_found ? ", trouve" : "");
+    }
+}
+
+void AppTamagoshi::beep_ensure(void)
+{
+    if (_beep_run) {
+        return;
+    }
+    _beep_run = true;
+    _beep_period = 0;
+    if (xTaskCreate(beep_task, "tama_bip", 6144, this, 4, &_beep_task) !=
+        pdPASS) {
+        _beep_run = false;
+        _beep_task = nullptr;
+        ESP_LOGW(TAG, "bip : tache impossible");
+    }
+}
+
+void AppTamagoshi::beep_task(void *arg)
+{
+    AppTamagoshi *self = (AppTamagoshi *)arg;
+    esp_codec_dev_handle_t spk = nullptr;
+    bool opened = false;
+
+    /* Un « tic » de 6 ms a 1,4 kHz, adouci sur 2 ms de chaque cote : le carre
+       a 3 kHz de la premiere version traversait la piece et agressait. */
+    static int16_t tick[144];
+    const int n = (int)(sizeof(tick) / sizeof(tick[0]));
+    for (int i = 0; i < n; i++) {
+        float edge = 1.0f;
+        if (i < 48) {
+            edge = (float)i / 48.0f;
+        } else if ((n - i) < 48) {
+            edge = (float)(n - i) / 48.0f;
+        }
+        tick[i] = (int16_t)(11000.0f * edge *
+                            sinf(6.2831853f * 1400.0f * (float)i / 24000.0f));
+    }
+    /* 20 ms de silence. Le flux I2S ne doit jamais se vider : sinon la DMA
+       rejoue le dernier morceau et le bip devient un sifflement continu. */
+    static int16_t quiet[480] = {0};
+
+    while (self->_beep_run) {
+        const int p = self->_beep_period;
+        if (p <= 0) {
+            if (opened && spk != nullptr) {
+                /* Silence puis mute avant de fermer : couper le codec en plein
+                   flux laissait un sifflement strident en revenant a l'ecran
+                   precedent. */
+                esp_codec_dev_write(spk, quiet, sizeof(quiet));
+                esp_codec_dev_write(spk, quiet, sizeof(quiet));
+                esp_codec_dev_set_out_mute(spk, true);
+                esp_codec_dev_close(spk);
+                spk = nullptr;
+                opened = false;
+            }
+            vTaskDelay(pdMS_TO_TICKS(120));
+            continue;
+        }
+
+        if (!opened) {
+            i2s_std_config_t cfg = {};
+            cfg.clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(24000);
+            cfg.slot_cfg = I2S_STD_PHILIP_SLOT_DEFAULT_CONFIG(
+                I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_MONO);
+            cfg.gpio_cfg.mclk = BSP_I2S_MCLK;
+            cfg.gpio_cfg.bclk = BSP_I2S_SCLK;
+            cfg.gpio_cfg.ws = BSP_I2S_LCLK;
+            cfg.gpio_cfg.dout = BSP_I2S_DOUT;
+            cfg.gpio_cfg.din = BSP_I2S_DSIN;
+
+            /* 24 kHz, comme la Musique et l'Assistant : le BSP memorise la
+               premiere configuration et les autres applis doivent la suivre. */
+            const esp_err_t err = bsp_audio_init(&cfg);
+            if (err != ESP_OK) {
+                ESP_LOGW(TAG, "bip : bsp_audio_init %s (on continue)",
+                         esp_err_to_name(err));
+            }
+            spk = bsp_audio_codec_speaker_init();
+            if (spk != nullptr) {
+                esp_codec_dev_sample_info_t fs = {};
+                fs.bits_per_sample = 16;
+                fs.channel = 1;
+                fs.sample_rate = 24000;
+                if (esp_codec_dev_open(spk, &fs) == ESP_OK) {
+                    esp_codec_dev_set_out_vol(spk, 66);
+                    esp_codec_dev_set_out_mute(spk, false);
+                    opened = true;
+                    ESP_LOGI(TAG, "bip : haut-parleur pret");
+                } else {
+                    ESP_LOGW(TAG, "bip : ouverture du codec en echec");
+                    spk = nullptr;
+                }
+            } else {
+                ESP_LOGW(TAG, "bip : haut-parleur indisponible");
+            }
+            if (!opened) {
+                /* Pas de son : on continue sans, le jeu reste jouable. */
+                self->_beep_period = 0;
+                vTaskDelay(pdMS_TO_TICKS(500));
+                continue;
+            }
+        }
+
+        esp_codec_dev_write(spk, tick, sizeof(tick));
+        /* Le reste de la periode est du silence ecrit, pas du silence subi :
+           le rythme du bip se lit a l'oreille sans trou dans le flux. */
+        int rest = p - 6;
+        while (rest > 0 && self->_beep_run && self->_beep_period == p) {
+            const int c = (rest > 20) ? 20 : rest;
+            esp_codec_dev_write(spk, quiet, (size_t)c * 48);
+            rest -= c;
+        }
+    }
+
+    if (opened && spk != nullptr) {
+        esp_codec_dev_write(spk, quiet, sizeof(quiet));
+        esp_codec_dev_set_out_mute(spk, true);
+        esp_codec_dev_close(spk);
+    }
+    self->_beep_task = nullptr;
+    vTaskDelete(nullptr);
+}
+
 void AppTamagoshi::build_home(void)
 {
     _home = mk_box(_root, 0, 0, SCR_W, _scr_h, COL_BG, 0);
@@ -2108,11 +2545,13 @@ void AppTamagoshi::build_home(void)
     /* bandeau haut : deux tuiles centrees. L'icone « reseau » est en
        sommeil pour le moment ; la page WiFi reste dans le code, il suffit
        de remettre une troisieme tuile pour la rappeler. */
-    static const int k_top_cx[2] = {137, 273};
-    static const int k_top_glyph[2] = {1, 2};              /* chercher, marier */
-    static const char *const top_cap[2] = {"Chercher", "Marier"};
-    static const uint32_t top_col[2] = {COL_CYAN, COL_PINK};
-    for (int i = 0; i < 2; i++) {
+    /* Trois tuiles en haut, dans les memes colonnes que les trois du bas :
+       cache-cache, partenaire, marier au-dessus de battre, divorcer, bebes. */
+    static const int k_top_cx[3] = {68, 205, 342};
+    static const int k_top_glyph[3] = {8, 1, 2};   /* cache-cache, chercher, marier */
+    static const char *const top_cap[3] = {"Cache-cache", "Partenaire", "Marier"};
+    static const uint32_t top_col[3] = {COL_GREEN, COL_CYAN, COL_PINK};
+    for (int i = 0; i < 3; i++) {
         icon_tile(_home, k_top_cx[i], 14 + dy, k_top_glyph[i], top_col[i],
                   on_icon_cb, this, top_cap[i]);
     }
@@ -2695,6 +3134,7 @@ void AppTamagoshi::refresh_all(void)
 /* ------------------------------------------------------------------ */
 void AppTamagoshi::show_page(int page)
 {
+    const int prev = _page;
     _page = page;
 
     /* Toute navigation referme les surcouches. Sans cela, un « Fermer »
@@ -2713,6 +3153,9 @@ void AppTamagoshi::show_page(int page)
     if (page == PAGE_BABY && _baby == nullptr) {
         build_baby();
     }
+    if (page == PAGE_HIDE && _hide == nullptr) {
+        build_hide();
+    }
     if (_home) {
         if (page == PAGE_HOME) lv_obj_remove_flag(_home, LV_OBJ_FLAG_HIDDEN);
         else lv_obj_add_flag(_home, LV_OBJ_FLAG_HIDDEN);
@@ -2725,10 +3168,19 @@ void AppTamagoshi::show_page(int page)
         if (page == PAGE_BABY) lv_obj_remove_flag(_baby, LV_OBJ_FLAG_HIDDEN);
         else lv_obj_add_flag(_baby, LV_OBJ_FLAG_HIDDEN);
     }
+    if (_hide) {
+        if (page == PAGE_HIDE) lv_obj_remove_flag(_hide, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(_hide, LV_OBJ_FLAG_HIDDEN);
+    }
     if (page == PAGE_NET) {
         refresh_net();
     } else if (page == PAGE_BABY) {
         refresh_baby();
+    } else if (page == PAGE_HIDE) {
+        hide_enter();
+    }
+    if (prev == PAGE_HIDE && page != PAGE_HIDE) {
+        hide_leave();
     }
 }
 
@@ -2783,6 +3235,11 @@ void AppTamagoshi::on_icon(int glyph)
         /* La tuile « Bebes » ouvre la collection. Concevoir un bebe se fait
            depuis cette page : c'est la qu'on voit la place qui reste. */
         show_page(PAGE_BABY);
+        break;
+    case 8:
+        /* Jeu facultatif : on entre, on cherche, on ressort. Rien d'autre ne
+           bouge. */
+        show_page(PAGE_HIDE);
         break;
     case 7: {
         /* « Faire un bebe », depuis la page collection. Le partenaire est
@@ -3363,6 +3820,11 @@ void AppTamagoshi::on_tick(lv_timer_t *t)
     }
     self->on_ui_drain(self);
 
+    /* Le jeu « cache-cache » vit a 10 Hz : c'est lui qui lit le signal. */
+    if (self->_page == PAGE_HIDE) {
+        self->hide_tick();
+    }
+
     const int64_t now = esp_timer_get_time();
     if (self->_toast_until != 0 && now > self->_toast_until) {
         if (self->_toast) {
@@ -3690,7 +4152,10 @@ void AppTamagoshi::do_discover(bool on)
     }
     tama_ble_scan(on);
     if (on) {
-        _last_scan_ms = (uint32_t)(esp_timer_get_time() / 1000) + 15000;
+        /* Pendant le cache-cache, le scan reste ouvert : il EST le jeu. */
+        _last_scan_ms = (_page == PAGE_HIDE)
+                            ? 0
+                            : (uint32_t)(esp_timer_get_time() / 1000) + 15000;
     }
 }
 
